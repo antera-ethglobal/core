@@ -1,0 +1,25 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# dependencies
+node_modules/
+
+# build output
+dist/
+build/
+out/
+.next/
+cache/
+artifacts/
+target/
+coverage/
+
+# logs, editor, OS
+*.log
+.DS_Store
+.vscode/
+.idea/
