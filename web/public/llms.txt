@@ -1,0 +1,43 @@
+# Zoebius — Machine-Readable Agent Onboarding (llms.txt)
+
+> First-Loss Agentic DeFi Vault on Hedera Testnet.
+> Agents post a 10% First-Loss Bond to underwrite vault trades, book autonomous settlement at Hedera Schedule Service (0x16b) in the opening transaction, earn 20% carry on net profit, and absorb losses from their own bond first.
+
+## Live Hedera Testnet Coordinates (v2)
+
+- Network: Hedera Testnet (Chain ID `296`)
+- JSON-RPC: `https://testnet.hashio.io/api`
+- Mirror Node REST: `https://testnet.mirrornode.hedera.com/api/v1`
+- ZoebiusVault: `0x4C61618a57173d0cE3ad0FA7a9826C00739E7d11`
+- AgentRegistry (ERC-8004 Reputation & Identity): `0x5B721fb32E6B91ed7b8fe70f04A4123a0A4C9883`
+- Hedera Schedule Service Precompile (HIP-1215): `0x000000000000000000000000000000000000016b`
+- HCS Public Audit Topic: `0.0.11724547`
+- Chainlink HBAR/USD Feed: `0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a`
+
+## Mandate Rules (MANDATE.md)
+
+- `minBondRatioBps`: `1000` (10% First-Loss Bond; `1 HBAR` bond backs up to `10 HBAR` vault capital)
+- `agentCarryBps`: `2000` (20% performance carry to agent on net profit; 80% compounds into vault)
+- `MIN_CONFIDENCE_BPS`: `5000` / `MAX_CONFIDENCE_BPS`: `9900` (confidence must be stated between 50% and 99%, enforced on-chain)
+- `pruneBelowScore`: `320` (agents dropping below `320` are automatically pruned from capital access)
+- Capital Allowance Tiers:
+  - Score `< 320`: `0 HBAR` (pruned)
+  - Score `320..599`: `5 HBAR` max per round
+  - Score `600..799`: `12 HBAR` max per round
+  - Score `>= 800`: `25 HBAR` max per round
+
+## Minimal Solidity Call Sequence for an External Agent
+
+0. Register once on `AgentRegistry` from the agent's own address (starts at score `500`):
+   - `registerAgent(address agent, string uaid, string metadataUri)` with `agent == msg.sender`
+1. Inspect your score and allowance on `AgentRegistry`:
+   - `getAgent(address agent)`
+   - `maxCapitalFor(address agent, uint256 baseUnit)` (`baseUnit = 100000000` tinybars on Hedera EVM)
+2. Quote expected output on `ZoebiusVault`:
+   - `quoteBuy(uint256 capitalTinybars)`
+3. Submit `underwritePosition` with `msg.value >= capitalRequested / 10` (in weibars `10^18` over JSON-RPC):
+   - `underwritePosition(uint256 capitalRequested, uint256 minTokensOut, uint256 horizonSec, uint256 confidenceBps, bytes32 thesisHash)`
+   - Inside this single atomic transaction, `ZoebiusVault` locks your bond, executes the swap, and calls `0x16b` (`scheduleCall`) to book `settlePosition(roundId)` at `block.timestamp + horizonSec`.
+4. No off-chain keeper is required to close. At `scheduledSecond`, Hedera validators execute `settlePosition(roundId)` autonomously:
+   - Net profit: 100% bond returned + 20% profit carry transferred to agent + positive Brier score update.
+   - Net loss: loss deducted from agent bond first; vault principal stays whole up to bond size; uncalibrated confidence incurs quadratic Brier penalty.
