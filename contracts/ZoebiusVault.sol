@@ -13,6 +13,8 @@ contract ZoebiusVault {
     uint256 public constant SETTLE_GAS_LIMIT = 3_000_000;
     uint256 public constant FIRING_MARGIN_SEC = 3;
     uint256 public constant MAX_CAPACITY_PROBES = 8;
+    uint256 public constant MIN_CONFIDENCE_BPS = 5_000;
+    uint256 public constant MAX_CONFIDENCE_BPS = 9_900;
 
     struct Mandate {
         bytes32 mandateHash;
@@ -84,12 +86,14 @@ contract ZoebiusVault {
         uint256 newScore,
         bool agentPruned
     );
+    event ReputationUpdateFailed(uint256 indexed roundId, address indexed agent);
 
     error Unauthorized();
     error RoundAlreadyOpen();
     error RoundNotOpen();
     error TooEarlyToSettle();
     error InvalidAmount();
+    error InvalidConfidence();
     error CapitalExceedsAllowance();
     error InsufficientVaultPrincipal();
     error InsufficientFirstLossBond();
@@ -210,6 +214,7 @@ contract ZoebiusVault {
     ) external payable returns (uint256 roundId) {
         if (activeRoundId != 0) revert RoundAlreadyOpen();
         if (capitalRequested == 0 || horizonSec < 15) revert InvalidAmount();
+        if (confidenceBps < MIN_CONFIDENCE_BPS || confidenceBps > MAX_CONFIDENCE_BPS) revert InvalidConfidence();
         _verifyOracleFreshness();
 
         uint256 maxAllowed = agentRegistry.maxCapitalFor(msg.sender, oneUnit);
@@ -356,13 +361,7 @@ contract ZoebiusVault {
             agentPayout = round.bondLocked - slashed;
         }
 
-        int256 netDelta = int256(returned) - int256(round.capitalAllocated);
-        (uint256 newScore, bool pruned) = agentRegistry.recordOutcome(
-            round.agent,
-            profitable,
-            round.confidenceBps,
-            netDelta
-        );
+        (uint256 newScore, bool pruned) = _recordReputation(round, profitable, returned);
 
         if (agentPayout > 0) {
             (bool ok,) = round.agent.call{value: agentPayout}("");
@@ -381,6 +380,23 @@ contract ZoebiusVault {
             newScore,
             pruned
         );
+    }
+
+    function _recordReputation(
+        Round storage round,
+        bool profitable,
+        uint256 returned
+    ) private returns (uint256 newScore, bool pruned) {
+        int256 netDelta = int256(returned) - int256(round.capitalAllocated);
+        try agentRegistry.recordOutcome(round.agent, profitable, round.confidenceBps, netDelta) returns (
+            uint256 score,
+            bool isPruned
+        ) {
+            return (score, isPruned);
+        } catch {
+            emit ReputationUpdateFailed(round.id, round.agent);
+            return (agentRegistry.getAgent(round.agent).score, false);
+        }
     }
 
     function _verifyOracleFreshness() private view {
