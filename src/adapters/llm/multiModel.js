@@ -85,24 +85,25 @@ function createMultiModelAdapter({ env = process.env, fetchImpl = fetch } = {}) 
   const fallback = createDeterministicModel();
 
   async function decideTrade(context) {
+    const deterministic = async () => ({ ...(await fallback.decideTrade(context)), source: "deterministic" });
     if (context.agentStyle === "reckless") {
-      return fallback.decideTrade(context);
+      return deterministic();
     }
 
     const prompt = buildPrompt(context);
     try {
       if (env.GEMINI_API_KEY) {
-        return parseJsonBlock(await callGemini(env.GEMINI_API_KEY, prompt, fetchImpl));
+        return { ...parseJsonBlock(await callGemini(env.GEMINI_API_KEY, prompt, fetchImpl)), source: "gemini" };
       }
       if (env.OPENAI_API_KEY) {
-        return parseJsonBlock(await callOpenAi(env.OPENAI_API_KEY, prompt, fetchImpl));
+        return { ...parseJsonBlock(await callOpenAi(env.OPENAI_API_KEY, prompt, fetchImpl)), source: "openai" };
       }
       if (env.ANTHROPIC_API_KEY) {
-        return parseJsonBlock(await callAnthropic(env.ANTHROPIC_API_KEY, prompt, fetchImpl));
+        return { ...parseJsonBlock(await callAnthropic(env.ANTHROPIC_API_KEY, prompt, fetchImpl)), source: "anthropic" };
       }
     } catch {}
 
-    return fallback.decideTrade(context);
+    return deterministic();
   }
 
   return {

@@ -19,6 +19,7 @@ function createEnsFleetAdapter({
 }) {
   const fleetStore = new Map();
   const liveEnabled = Boolean(sepoliaRpcUrl && sepoliaOperatorKey);
+  const mode = liveEnabled ? "sepolia" : "offchain-simulated";
 
   async function writeSepoliaSubname(label, ownerAddress, records) {
     if (!liveEnabled) return null;
@@ -65,6 +66,7 @@ function createEnsFleetAdapter({
       ownerAddress,
       records: { ...records },
       standards: ["ENSIP-25", "ENSIP-26", "ENSIP-28", "ENSIP-31"],
+      mode,
       active: true,
       onchainReceipt,
       updatedAt: Date.now(),
@@ -74,6 +76,7 @@ function createEnsFleetAdapter({
     if (auditBus) {
       await auditBus.publish({
         type: "ENS_SUBNAME_SPAWNED",
+        mode,
         ensName: fullName,
         ownerAddress,
         registryRef: records["agent.registry"],
@@ -96,6 +99,7 @@ function createEnsFleetAdapter({
     if (auditBus) {
       await auditBus.publish({
         type: "ENS_SUBNAME_PRUNED",
+        mode: "offchain-simulated",
         ensName,
         ownerAddress: current.ownerAddress,
         reason,
@@ -113,6 +117,7 @@ function createEnsFleetAdapter({
   }
 
   return {
+    mode,
     registerSubname,
     pruneSubname,
     resolveSubname,

@@ -113,6 +113,7 @@ function createUnderwrittenAgent(options) {
       confidenceBps: proposal.confidenceBps,
       horizonSec: mandate.horizonSec,
       rationale: proposal.rationale,
+      modelSource: proposal.modelSource || "custom",
       entryPriceUsd: marketSnapshot.hbarUsd,
       poolSpotRate: marketSnapshot.tokensPerHbar,
       timestamp: Date.now(),
@@ -129,6 +130,7 @@ function createUnderwrittenAgent(options) {
       bondHbar,
       confidenceBps: proposal.confidenceBps,
       rationale: proposal.rationale,
+      modelSource: proposal.modelSource || "custom",
     });
 
     return {
@@ -143,6 +145,7 @@ function createUnderwrittenAgent(options) {
       bondHbar,
       confidenceBps: proposal.confidenceBps,
       rationale: proposal.rationale,
+      modelSource: proposal.modelSource || "custom",
       thesisHash: envelope.digest,
       envelope,
       auditReceipt,

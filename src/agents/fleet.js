@@ -10,13 +10,14 @@ function buildStrategy(agentStyle) {
       maxCapitalHbar: status.maxCapitalHbar,
     });
     if (!decision.shouldEnter) {
-      return { shouldEnter: false, reason: decision.reason || "abstain" };
+      return { shouldEnter: false, reason: decision.reason || "abstain", modelSource: decision.source };
     }
     return {
       shouldEnter: true,
       capitalHbar: Math.min(decision.capitalHbar, status.maxCapitalHbar),
       confidenceBps: decision.confidenceBps,
       rationale: decision.rationale,
+      modelSource: decision.source,
     };
   };
 }
