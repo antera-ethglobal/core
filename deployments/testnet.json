@@ -1,41 +1,64 @@
 {
   "network": "testnet",
-  "deployedAt": "2026-12-04T06:28:06.689Z",
-  "topicId": "0.0.11724292",
-  "topicLink": "https://hashscan.io/testnet/topic/0.0.11724292",
-  "registryAddress": "0xCe0e05ab4F4362B96af3a03dD4C4b232a7bc159B",
-  "registryExplorerLink": "https://hashscan.io/testnet/contract/0xCe0e05ab4F4362B96af3a03dD4C4b232a7bc159B",
-  "vaultAddress": "0xF863b671B2Cb355a315121105e7D9F26eC523560",
-  "vaultExplorerLink": "https://hashscan.io/testnet/contract/0xF863b671B2Cb355a315121105e7D9F26eC523560",
-  "depositTxHash": "0xfeb5c459d509c910f58fd6d64ec8f2a88bbd4cc662f4d046dd1c3973cb98ee3e",
-  "openTxHash": "0xcc0d7c70eee3832c35eb00e6d8d9d41be3ceb7e1ccc0d6e457ee4a3da0b9b631",
-  "openExplorerLink": "https://hashscan.io/testnet/transaction/0xcc0d7c70eee3832c35eb00e6d8d9d41be3ceb7e1ccc0d6e457ee4a3da0b9b631",
-  "scheduleAddress": "0x0000000000000000000000000000000000B2e64f",
-  "scheduleExplorerLink": "https://hashscan.io/testnet/address/0x0000000000000000000000000000000000B2e64f",
+  "deployedAt": "2026-12-04T06:52:03.762Z",
+  "topicId": "0.0.11724547",
+  "topicLink": "https://hashscan.io/testnet/topic/0.0.11724547",
+  "registryAddress": "0x5B721fb32E6B91ed7b8fe70f04A4123a0A4C9883",
+  "registryExplorerLink": "https://hashscan.io/testnet/contract/0x5B721fb32E6B91ed7b8fe70f04A4123a0A4C9883",
+  "vaultAddress": "0x4C61618a57173d0cE3ad0FA7a9826C00739E7d11",
+  "vaultExplorerLink": "https://hashscan.io/testnet/contract/0x4C61618a57173d0cE3ad0FA7a9826C00739E7d11",
+  "depositTxHash": "0xdddb2a49a10ad1bf6d6c0cd825f9b925e8086d7c4065c44644176e5c70f0e540",
+  "openTxHash": "0xcd0d8480119b66fcaad882af074a4ffc873be8ddc5824c7fdd8a78f9f5c52385",
+  "openExplorerLink": "https://hashscan.io/testnet/transaction/0xcd0d8480119b66fcaad882af074a4ffc873be8ddc5824c7fdd8a78f9f5c52385",
+  "scheduleAddress": "0x0000000000000000000000000000000000b2E713",
+  "scheduleExplorerLink": "https://hashscan.io/testnet/address/0x0000000000000000000000000000000000b2E713",
   "settledByNetwork": true,
   "bondSlashedHbar": 0.02995304,
   "agentRewardHbar": 0,
   "vaultPrincipalAfterHbar": 15,
   "prunedAgent": "reckless.alphadesk.eth",
   "regrownAgent": "gen2-quant.alphadesk.eth",
-  "x402Settlements": [
-    {
-      "payer": "0.0.11724285",
-      "amountHbar": 0.02,
-      "txId": "0.0.11724285@1796365595.604265706",
-      "explorerLink": "https://hashscan.io/testnet/transaction/0.0.11724285-1796365595-604265706"
-    },
-    {
-      "payer": "0.0.11724286",
-      "amountHbar": 0.02,
-      "txId": "0.0.11724286@1796365598.651727560",
-      "explorerLink": "https://hashscan.io/testnet/transaction/0.0.11724286-1796365598-651727560"
-    },
-    {
-      "payer": "0.0.11724287",
-      "amountHbar": 0.02,
-      "txId": "0.0.11724287@1796365606.564331021",
-      "explorerLink": "https://hashscan.io/testnet/transaction/0.0.11724287-1796365606-564331021"
-    }
-  ]
+  "x402Books": {
+    "paywallUrl": "http://127.0.0.1:50654",
+    "totalRevenueHbar": 0,
+    "totalExpenseHbar": 0.06,
+    "netMarginHbar": -0.06,
+    "entries": [
+      {
+        "direction": "EXPENSE",
+        "protocol": "x402",
+        "payer": "0.0.11724285",
+        "payee": "0.0.11701494",
+        "amountHbar": 0.02,
+        "feedName": "volatility-and-depth",
+        "txId": "0.0.11724285@1796367030.571740293",
+        "explorerLink": "https://hashscan.io/testnet/transaction/0.0.11724285-1796367030-571740293",
+        "timestamp": 1796367037347
+      },
+      {
+        "direction": "EXPENSE",
+        "protocol": "x402",
+        "payer": "0.0.11724286",
+        "payee": "0.0.11701494",
+        "amountHbar": 0.02,
+        "feedName": "volatility-and-depth",
+        "txId": "0.0.11724286@1796367036.684592230",
+        "explorerLink": "https://hashscan.io/testnet/transaction/0.0.11724286-1796367036-684592230",
+        "timestamp": 1796367041953
+      },
+      {
+        "direction": "EXPENSE",
+        "protocol": "x402",
+        "payer": "0.0.11724287",
+        "payee": "0.0.11701494",
+        "amountHbar": 0.02,
+        "feedName": "volatility-and-depth",
+        "txId": "0.0.11724287@1796367039.125517743",
+        "explorerLink": "https://hashscan.io/testnet/transaction/0.0.11724287-1796367039-125517743",
+        "timestamp": 1796367045141
+      }
+    ]
+  },
+  "contractVersion": "v2-confidence-guard",
+  "supersedes": "deployments/testnet-v1.json"
 }

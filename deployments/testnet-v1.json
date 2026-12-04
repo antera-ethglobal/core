@@ -1,0 +1,41 @@
+{
+  "network": "testnet",
+  "deployedAt": "2026-12-04T06:28:06.689Z",
+  "topicId": "0.0.11724292",
+  "topicLink": "https://hashscan.io/testnet/topic/0.0.11724292",
+  "registryAddress": "0xCe0e05ab4F4362B96af3a03dD4C4b232a7bc159B",
+  "registryExplorerLink": "https://hashscan.io/testnet/contract/0xCe0e05ab4F4362B96af3a03dD4C4b232a7bc159B",
+  "vaultAddress": "0xF863b671B2Cb355a315121105e7D9F26eC523560",
+  "vaultExplorerLink": "https://hashscan.io/testnet/contract/0xF863b671B2Cb355a315121105e7D9F26eC523560",
+  "depositTxHash": "0xfeb5c459d509c910f58fd6d64ec8f2a88bbd4cc662f4d046dd1c3973cb98ee3e",
+  "openTxHash": "0xcc0d7c70eee3832c35eb00e6d8d9d41be3ceb7e1ccc0d6e457ee4a3da0b9b631",
+  "openExplorerLink": "https://hashscan.io/testnet/transaction/0xcc0d7c70eee3832c35eb00e6d8d9d41be3ceb7e1ccc0d6e457ee4a3da0b9b631",
+  "scheduleAddress": "0x0000000000000000000000000000000000B2e64f",
+  "scheduleExplorerLink": "https://hashscan.io/testnet/address/0x0000000000000000000000000000000000B2e64f",
+  "settledByNetwork": true,
+  "bondSlashedHbar": 0.02995304,
+  "agentRewardHbar": 0,
+  "vaultPrincipalAfterHbar": 15,
+  "prunedAgent": "reckless.alphadesk.eth",
+  "regrownAgent": "gen2-quant.alphadesk.eth",
+  "x402Settlements": [
+    {
+      "payer": "0.0.11724285",
+      "amountHbar": 0.02,
+      "txId": "0.0.11724285@1796365595.604265706",
+      "explorerLink": "https://hashscan.io/testnet/transaction/0.0.11724285-1796365595-604265706"
+    },
+    {
+      "payer": "0.0.11724286",
+      "amountHbar": 0.02,
+      "txId": "0.0.11724286@1796365598.651727560",
+      "explorerLink": "https://hashscan.io/testnet/transaction/0.0.11724286-1796365598-651727560"
+    },
+    {
+      "payer": "0.0.11724287",
+      "amountHbar": 0.02,
+      "txId": "0.0.11724287@1796365606.564331021",
+      "explorerLink": "https://hashscan.io/testnet/transaction/0.0.11724287-1796365606-564331021"
+    }
+  ]
+}

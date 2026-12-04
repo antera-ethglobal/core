@@ -137,24 +137,9 @@ async function main() {
   }
 
   const outPath = path.join(__dirname, "..", ".deployments.testnet.json");
-  if (!fs.existsSync(outPath)) {
-    fs.writeFileSync(
-      outPath,
-      JSON.stringify(
-        {
-          network: "testnet",
-          topicId: "0.0.11724292",
-          topicLink: `${net.explorerUrl}/topic/0.0.11724292`,
-          registryAddress: "0xCe0e05ab4F4362B96af3a03dD4C4b232a7bc159B",
-          registryExplorerLink: `${net.explorerUrl}/contract/0xCe0e05ab4F4362B96af3a03dD4C4b232a7bc159B`,
-          vaultAddress: "0xF863b671B2Cb355a315121105e7D9F26eC523560",
-          vaultExplorerLink: `${net.explorerUrl}/contract/0xF863b671B2Cb355a315121105e7D9F26eC523560`,
-          depositTxHash: "0xfeb5c459d509c910f58fd6d64ec8f2a88bbd4cc662f4d046dd1c3973cb98ee3e",
-        },
-        null,
-        2,
-      ),
-    );
+  const publishedPath = path.join(__dirname, "..", "deployments", "testnet.json");
+  if (!fs.existsSync(outPath) && fs.existsSync(publishedPath)) {
+    fs.copyFileSync(publishedPath, outPath);
   }
 
   const accounts = await provisionTestnetAccounts();
