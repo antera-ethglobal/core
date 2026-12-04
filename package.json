@@ -7,7 +7,7 @@
     "compile": "HARDHAT_DISABLE_TELEMETRY_PROMPT=true hardhat compile",
     "test": "HARDHAT_DISABLE_TELEMETRY_PROMPT=true hardhat test",
     "demo": "node scripts/run-demo.js",
-    "dashboard": "node src/dashboard/server.js",
+    "service": "node src/service/server.js",
     "setup:accounts": "node scripts/setup-accounts.js",
     "arena:testnet": "HARDHAT_DISABLE_TELEMETRY_PROMPT=true hardhat run scripts/testnet-arena.js --network testnet"
   },
