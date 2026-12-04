@@ -1,0 +1,22 @@
+{
+  "name": "zoebius",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "compile": "HARDHAT_DISABLE_TELEMETRY_PROMPT=true hardhat compile",
+    "test": "HARDHAT_DISABLE_TELEMETRY_PROMPT=true hardhat test",
+    "demo": "node scripts/run-demo.js",
+    "dashboard": "node src/dashboard/server.js",
+    "setup:accounts": "node scripts/setup-accounts.js",
+    "arena:testnet": "HARDHAT_DISABLE_TELEMETRY_PROMPT=true hardhat run scripts/testnet-arena.js --network testnet"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "^2.91.0"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ethers": "^3.1.4",
+    "ethers": "^6.17.0",
+    "hardhat": "^2.30.0"
+  }
+}
