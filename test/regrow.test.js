@@ -5,7 +5,7 @@ const { basis } = require("../src/rounds/basis");
 const { STRATEGIES, strategyOf, SPREAD } = require("../src/rounds/strategies");
 const { agentContext, consentSigner } = require("../src/rounds/names");
 const { regrownFrom, regrownSeats } = require("../src/rounds/fleetRoster");
-const { createRegrow, fleetFacts, planRegrow, pickParent, childLabel, fundingFor, hederaChain } = require("../src/rounds/regrow");
+const { createRegrow, autoRegrow, fleetFacts, planRegrow, pickParent, childLabel, fundingFor, hederaChain } = require("../src/rounds/regrow");
 
 const PARENT = "antera.eth";
 const REGISTRY_7930 = "0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e";
@@ -265,6 +265,27 @@ describe("regrowing the fleet", () => {
     assert.deepEqual(store.journal.read(), {});
     assert.equal((await regrow.run({ replaced: "trend", dryRun: true })).allowed, false);
     assert.equal((await regrow.run({ replaced: "trend", force: true })).done, true);
+  });
+
+  it("regrows on its own only when switched on, and at most as often as allowed", async () => {
+    const lines = [];
+    let runs = 0;
+    const results = [{ nothing: true }, { done: true, plan: { child: "basis-g2", replaced: "trend" } }, { done: true, plan: { child: "basis-g3", replaced: "echo" } }];
+    const build = () => ({ run: async () => results[runs++] });
+    const auto = (env) => autoRegrow({ build, log: (who, msg) => lines.push(msg), env });
+    assert.equal(await auto({}).afterOutcome(), null);
+    assert.equal(await auto({ REGROW: "auto", REGROW_MAX: "0" }).afterOutcome(), null);
+    assert.equal(runs, 0);
+    const once = auto({ REGROW: "auto" });
+    assert.equal(await once.afterOutcome(), null);
+    const [first, second] = await Promise.all([once.afterOutcome(), once.afterOutcome()]);
+    assert.deepEqual([first.child, second], ["basis-g2", null]);
+    assert.equal(await once.afterOutcome(), null);
+    assert.equal(runs, 2);
+    assert.match(lines[0], /basis-g2 replaces trend; restart the runner to seat it/);
+    const failing = autoRegrow({ build: () => { throw new Error("set SEPOLIA_OPERATOR_KEY in .env"); }, log: (who, msg) => lines.push(msg), env: { REGROW: "auto" } });
+    assert.equal(await failing.afterOutcome(), null);
+    assert.match(lines.at(-1), /nothing regrown: set SEPOLIA_OPERATOR_KEY/);
   });
 
   it("reuses an account or a registry entry that already exists on Hedera", async () => {

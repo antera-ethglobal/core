@@ -18,6 +18,7 @@ const { reputationFor } = require("../src/rounds/identity");
 const { ROSTER, JUDGE } = require("../src/rounds/roster");
 const { fleetNames, regrownSeats, FORECASTER_SEATS } = require("../src/rounds/fleetRoster");
 const { fleetStatus } = require("../src/rounds/fleetStatus");
+const { autoRegrow, regrowFor } = require("../src/rounds/regrow");
 
 loadEnv();
 
@@ -138,12 +139,13 @@ async function main() {
   const arenaBus = busFor(operator);
   const stamped = (entry) => ({ ...entry, contract: deployment.roundsContractId });
   const reputation = reputationOf(net, deployment, operator, provider);
+  const regrowing = autoRegrow({ build: () => regrowFor({ root: ROOT, net, operator, provider, rounds, deployment, roster: fleet, log }), log });
   const recorder = createRecorder({
     rounds,
     nameOf,
     publish: (entry) => arenaBus.publish(stamped(entry)),
     onOutcome: (entry, receipt) => {
-      ensStatus.sync();
+      ensStatus.sync().then(regrowing.afterOutcome);
       return reputation.onOutcome(stamped(entry), receipt);
     },
     readRecent: (limit) => arenaBus.readMessages(limit, "desc"),

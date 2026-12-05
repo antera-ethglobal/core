@@ -353,4 +353,34 @@ function regrowFor({ root, net, operator, provider, rounds, deployment, roster, 
   });
 }
 
-module.exports = { createRegrow, regrowFor, fleetFacts, planRegrow, pickParent, childLabel, fundingFor, estimateOf, storesIn, hederaChain, FEES_HBAR };
+function capFrom(text) {
+  const value = Number(text);
+  return text !== undefined && text !== "" && Number.isInteger(value) && value >= 0 ? value : 1;
+}
+
+function autoRegrow({ build, log, env = process.env }) {
+  const limit = env.REGROW === "auto" ? capFrom(env.REGROW_MAX) : 0;
+  let made = 0;
+  let busy = false;
+
+  async function afterOutcome() {
+    if (busy || made >= limit) return null;
+    busy = true;
+    try {
+      const result = await build().run();
+      if (!result.done) return null;
+      made += 1;
+      log("regrow", `${result.plan.child} replaces ${result.plan.replaced}; restart the runner to seat it`);
+      return result.plan;
+    } catch (err) {
+      log("regrow", `nothing regrown: ${err.shortMessage || err.message}`);
+      return null;
+    } finally {
+      busy = false;
+    }
+  }
+
+  return { afterOutcome };
+}
+
+module.exports = { createRegrow, regrowFor, autoRegrow, fleetFacts, planRegrow, pickParent, childLabel, fundingFor, estimateOf, storesIn, hederaChain, FEES_HBAR };
