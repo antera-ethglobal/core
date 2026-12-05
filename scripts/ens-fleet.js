@@ -4,7 +4,7 @@ const { ethers } = require("ethers");
 const { loadEnv } = require("../src/config/env");
 const { getNetworkConfig } = require("../src/config/networks");
 const { ROSTER, JUDGE } = require("../src/rounds/roster");
-const { createNames, sepoliaWallet } = require("../src/rounds/names");
+const { createNames, sepoliaWallet, agentContext } = require("../src/rounds/names");
 
 const ROOT = path.join(__dirname, "..");
 const ENS_FILE = path.join(ROOT, "deployments", "sepolia-ens.json");
@@ -32,7 +32,7 @@ async function main() {
       continue;
     }
     const address = await registry.ownerOf(agentId);
-    const context = `${agent.text} Plays the forecast rounds on Hedera testnet (contract ${rounds.roundsContractId}) with a bond of ${agent.bondHbar} HBAR. ERC-8004 agent ${agentId}.`;
+    const context = agentContext({ label: agent.name, text: agent.text, contractId: rounds.roundsContractId, bondHbar: agent.bondHbar, registry7930: ens.agentRegistry7930, agentId });
     const result = await names.ensureAgent({ label: agent.name, address, agentId, context, consent: consents[agent.name] }, { dryRun });
     const plan = [result.create && "create name", result.missing.length && `set ${result.missing.length} record(s)`].filter(Boolean).join(", ");
     log(agent.name, `${result.name} -> ${address} #${agentId}: ${plan ? `${dryRun ? "would " : ""}${plan}` : "up to date"}`);

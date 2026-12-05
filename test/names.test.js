@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { ethers } = require("ethers");
-const { registrationKey, signConsent, consentSigner, consentRecords, HEDERA_TESTNET_COIN_TYPE, HBAR_ON_HEDERA_TESTNET } = require("../src/rounds/names");
+const { registrationKey, agentContext, signConsent, consentSigner, consentRecords, HEDERA_TESTNET_COIN_TYPE, HBAR_ON_HEDERA_TESTNET } = require("../src/rounds/names");
 
 const REGISTRY_7930 = "0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e";
 const NAME = "trend.antera.eth";
@@ -11,6 +11,11 @@ describe("ENS names for the agent fleet", () => {
     assert.equal(registrationKey(REGISTRY_7930, 375), `agent-registration[${REGISTRY_7930}][375]`);
     assert.equal(HEDERA_TESTNET_COIN_TYPE, 2147483944);
     assert.equal(HBAR_ON_HEDERA_TESTNET, "0x0001000002012800");
+  });
+
+  it("writes the agent description as JSON that points at the registry link record", () => {
+    const context = JSON.parse(agentContext({ label: "trend", text: "Follows the trend.", contractId: "0.0.1", bondHbar: 2, registry7930: REGISTRY_7930, agentId: 375 }));
+    assert.deepEqual(context, { name: "trend", description: "Follows the trend.", plays: "hedera:testnet:0.0.1", bondHbar: 2, registration: registrationKey(REGISTRY_7930, 375), status: "active" });
   });
 
   it("signs an owned-account consent that only verifies for the same name and account", async () => {
