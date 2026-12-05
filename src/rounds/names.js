@@ -10,6 +10,7 @@ const PAYMENT_KEY = "payment-preference";
 const WEB_ENDPOINT_KEY = "agent-endpoint[web]";
 const HBAR_ON_HEDERA_TESTNET = "0x0001000002012800";
 const NAME_VALID_SEC = 365 * 86_400;
+const STATUS_CONFIRMATIONS = 2;
 const RECORD_ROLES = (1n << 0n) | (1n << 4n) | (1n << 24n);
 const REGISTRAR_ROLE = 1n << 0n;
 const NAME_OWNER_ROLES = 0x1111100000000000000000000000000001111000n;
@@ -28,6 +29,7 @@ const SETTERS = new ethers.Interface([
 const RESOLVER_ABI = [
   "function resolve(bytes name, bytes data) view returns (bytes)",
   "function multicall(bytes[] calls) returns (bytes[])",
+  "function setText(bytes name, string key, string value)",
   "function hasRootRoles(uint256 roleBitmap, address account) view returns (bool)",
   "function grantRootRoles(uint256 roleBitmap, address account) returns (bool)",
 ];
@@ -64,6 +66,15 @@ function agentContext({ label, text, contractId, bondHbar, registry7930, agentId
     registration: registrationKey(registry7930, agentId),
     status,
   });
+}
+
+function withStatus(context, status) {
+  try {
+    const parsed = JSON.parse(context);
+    return parsed.status === status ? null : JSON.stringify({ ...parsed, status });
+  } catch {
+    return null;
+  }
 }
 
 function setterFor(name, record) {
@@ -149,10 +160,17 @@ function createNames({ deployment, wallet }) {
     ];
   }
 
-  async function mined(step, pending) {
+  async function mined(step, pending, confirmations = 1) {
     const tx = await pending;
-    const receipt = await tx.wait();
+    const receipt = await tx.wait(confirmations);
     return { step, hash: tx.hash, block: receipt.blockNumber };
+  }
+
+  async function setStatus(label, status, { dryRun = false } = {}) {
+    const name = `${label}${suffix}`;
+    const next = withStatus(await readText(name, CONTEXT_KEY), status);
+    if (!next || dryRun) return { name, changed: Boolean(next) };
+    return { name, changed: true, ...(await mined("status", resolver.setText(dnsName(name), CONTEXT_KEY, next), STATUS_CONFIRMATIONS)) };
   }
 
   async function ensureAgent({ label, address, agentId, context, consent, endpoint }, { dryRun = false } = {}) {
@@ -187,7 +205,7 @@ function createNames({ deployment, wallet }) {
     return sent;
   }
 
-  return { ensureAgent, delegate, exists, readText, readAddress, readData };
+  return { ensureAgent, setStatus, delegate, exists, readText, readAddress, readData };
 }
 
 module.exports = {
@@ -198,6 +216,7 @@ module.exports = {
   registrationKey,
   agentContext,
   statusOf,
+  withStatus,
   signConsent,
   consentSigner,
   consentRecords,
