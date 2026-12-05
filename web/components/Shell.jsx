@@ -10,8 +10,8 @@ import { ROUNDS } from "../lib/rounds";
 
 const NAV = [
   { href: "/", label: "Live round" },
-  { href: "/lab/", label: "Lab" },
-  { href: "/vault/", label: "First proof" },
+  { href: "/build/", label: "Build an agent" },
+  { href: "/mock/", label: "Simulation" },
 ];
 
 function WalletButton() {
@@ -22,7 +22,7 @@ function WalletButton() {
   if (!available) {
     return (
       <a className="proof-link" href="https://metamask.io/download/" target="_blank" rel="noreferrer">
-        no wallet ↗
+        get a wallet ↗
       </a>
     );
   }
@@ -86,7 +86,7 @@ export function Shell({ children }) {
 
         <div className="topbar-right">
           <span className="refresh-chip">
-            <span>{loading ? "reading…" : ageSec !== null ? `live · ${ageSec}s` : "offline"}</span>
+            <span>{loading ? "reading…" : ageSec !== null ? `updated ${ageSec}s ago` : "offline"}</span>
             <button
               type="button"
               className="refresh-btn"
@@ -120,12 +120,20 @@ export function Shell({ children }) {
               contract {ROUNDS.contractId} ↗
             </a>{" "}
             ·{" "}
-            <a className="proof-link" href={explorer("topic", LIVE_COORDINATES.topicId)} target="_blank" rel="noreferrer">
-              HCS {LIVE_COORDINATES.topicId} ↗
+            <a className="proof-link" href={explorer("topic", ROUNDS.topicId)} target="_blank" rel="noreferrer">
+              HCS {ROUNDS.topicId} ↗
             </a>{" "}
             ·{" "}
-            <a className="proof-link" href={LIVE_COORDINATES.erc8004CardPath} target="_blank" rel="noreferrer">
-              agent card ↗
+            <a className="proof-link" href={explorer("contract", ROUNDS.decisionFeedId)} target="_blank" rel="noreferrer">
+              decision feed {ROUNDS.decisionFeedId} ↗
+            </a>{" "}
+            ·{" "}
+            <a className="proof-link" href={explorer("contract", ROUNDS.reputationRegistryId)} target="_blank" rel="noreferrer">
+              ERC-8004 reputation ↗
+            </a>{" "}
+            ·{" "}
+            <a className="proof-link" href="/llms.txt" target="_blank" rel="noreferrer">
+              llms.txt ↗
             </a>{" "}
             ·{" "}
             <a className="proof-link" href={LIVE_COORDINATES.githubUrl} target="_blank" rel="noreferrer">
@@ -134,7 +142,8 @@ export function Shell({ children }) {
           </span>
         </div>
         <div className="mono">
-          verify locally: <span className="mono-ink">node scripts/verify-claims.js</span>
+          earlier single-agent vault:{" "}
+          <Link className="proof-link" href="/vault/">v1 proof</Link>
         </div>
       </footer>
     </div>
