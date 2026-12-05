@@ -52,10 +52,25 @@ function readAgentAccounts() {
   return JSON.parse(fs.readFileSync(ACCOUNTS_FILE, "utf8"));
 }
 
-function setCorsHeaders(res) {
-  res.setHeader("access-control-allow-origin", "*");
-  res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
-  res.setHeader("access-control-allow-headers", "content-type");
+function allowedOrigins() {
+  const webPort = process.env.WEB_PORT || 3000;
+  const extra = (process.env.SERVICE_ALLOWED_ORIGINS || "").split(",").map((o) => o.trim()).filter(Boolean);
+  return new Set([`http://localhost:${webPort}`, `http://127.0.0.1:${webPort}`, ...extra]);
+}
+
+function setCorsHeaders(req, res, origins) {
+  const origin = req.headers.origin;
+  if (origin && origins.has(origin)) {
+    res.setHeader("access-control-allow-origin", origin);
+    res.setHeader("vary", "origin");
+    res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
+    res.setHeader("access-control-allow-headers", "content-type");
+  }
+}
+
+function isForeignOrigin(req, origins) {
+  const origin = req.headers.origin;
+  return Boolean(origin) && !origins.has(origin);
 }
 
 function parseBody(req) {
@@ -243,11 +258,17 @@ async function startZoebiusService(port = Number(process.env.SERVICE_PORT || 404
     };
   }
 
+  const origins = allowedOrigins();
   const server = http.createServer(async (req, res) => {
-    setCorsHeaders(res);
+    setCorsHeaders(req, res, origins);
     if (req.method === "OPTIONS") {
       res.writeHead(204);
       res.end();
+      return;
+    }
+    if (req.method === "POST" && isForeignOrigin(req, origins)) {
+      res.writeHead(403, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: "origin_not_allowed" }));
       return;
     }
 
