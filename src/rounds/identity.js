@@ -1,5 +1,6 @@
 const { ethers } = require("ethers");
 const { canonicalize } = require("../sdk/canonical");
+const { uriOf, cardFrom, ensNameOf, withEnsName, completeCard, newCard, feedbackFile } = require("./agentCard");
 
 const IDENTITY_REGISTRY = "0x8004A818BFB912233c491871b3d84c89A494BD9e";
 const REPUTATION_REGISTRY = "0x8004B663056A597Dffe9eCcC1965A193B7388713";
@@ -7,8 +8,6 @@ const TAG_SCORE = "brier";
 const TAG_QUESTION = "hbar-usd-15m";
 const DECIMALS = 4;
 const BPS = 10_000;
-
-const ENS_SERVICE = "ENS";
 
 const IDENTITY_ABI = [
   "function register(string agentURI) returns (uint256 agentId)",
@@ -25,26 +24,7 @@ function brierBps(probBps, up) {
   return BPS - Math.round((gap * gap) / BPS);
 }
 
-const uriOf = (card) => `data:application/json;base64,${Buffer.from(JSON.stringify(card)).toString("base64")}`;
-const cardFrom = (uri) => JSON.parse(Buffer.from(uri.split(",")[1], "base64").toString("utf8"));
-const ensNameOf = (card) => (card.services || []).find((s) => s.name === ENS_SERVICE)?.endpoint || null;
-
-function withEnsName(card, ensName) {
-  const others = (card.services || []).filter((s) => s.name !== ENS_SERVICE);
-  return { ...card, services: [...others, { name: ENS_SERVICE, endpoint: ensName }] };
-}
-
-function cardOf({ name, text, address, links, ensName }) {
-  const card = {
-    type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
-    name: `zoebius-${name}`,
-    description: text,
-    services: links,
-    registrations: [{ agentRegistry: `eip155:296:${IDENTITY_REGISTRY}` }],
-    wallet: address,
-  };
-  return uriOf(ensName ? withEnsName(card, ensName) : card);
-}
+const cardOf = (details) => uriOf(newCard({ ...details, registry: IDENTITY_REGISTRY }));
 
 async function claimEnsName(wallet, agentId, ensName, { dryRun = false } = {}) {
   const registry = new ethers.Contract(IDENTITY_REGISTRY, IDENTITY_ABI, wallet.provider);
@@ -55,29 +35,53 @@ async function claimEnsName(wallet, agentId, ensName, { dryRun = false } = {}) {
   return { changed: true, hash: receipt.hash };
 }
 
+async function refreshCard(wallet, agentId, { dryRun = false } = {}) {
+  const registry = new ethers.Contract(IDENTITY_REGISTRY, IDENTITY_ABI, wallet);
+  const current = await registry.tokenURI(agentId);
+  const next = uriOf(completeCard(cardFrom(current), { agentId, registry: IDENTITY_REGISTRY }));
+  if (next === current) return { changed: false };
+  if (dryRun) return { changed: true, gas: await registry.setAgentURI.estimateGas(agentId, next) };
+  const receipt = await (await registry.setAgentURI(agentId, next)).wait();
+  return { changed: true, gas: receipt.gasUsed, hash: receipt.hash };
+}
+
 async function registerAgent(wallet, card) {
   const registry = new ethers.Contract(IDENTITY_REGISTRY, IDENTITY_ABI, wallet);
   const receipt = await (await registry.register(card)).wait();
   const event = receipt.logs.map((l) => registry.interface.parseLog(l)).find((e) => e && e.name === "Registered");
-  return Number(event.args.agentId);
+  const agentId = Number(event.args.agentId);
+  await refreshCard(wallet, agentId).catch((err) => console.warn(`agent #${agentId} card left without its id: ${err.shortMessage || err.message}`));
+  return agentId;
 }
 
 function createReputation({ wallet, agentIds, endpoint, recordUrl, log }) {
   const registry = new ethers.Contract(REPUTATION_REGISTRY, REPUTATION_ABI, wallet);
 
-  async function rate(name, probBps, up, uri, hash) {
+  async function rate(name, probBps, up, record) {
+    const agentId = agentIds[name];
     const value = brierBps(probBps, up);
-    await (await registry.giveFeedback(agentIds[name], value, DECIMALS, TAG_SCORE, TAG_QUESTION, endpoint, uri, hash)).wait();
-    log("erc8004", `${name} #${agentIds[name]} score ${value / BPS} from ${uri}`);
+    const { uri, hash } = feedbackFile({
+      registry: IDENTITY_REGISTRY,
+      agentId,
+      clientAddress: wallet.address,
+      value,
+      valueDecimals: DECIMALS,
+      createdAt: new Date().toISOString(),
+      tag1: TAG_SCORE,
+      tag2: TAG_QUESTION,
+      endpoint,
+      record,
+    });
+    await (await registry.giveFeedback(agentId, value, DECIMALS, TAG_SCORE, TAG_QUESTION, endpoint, uri, hash)).wait();
+    log("erc8004", `${name} #${agentId} score ${value / BPS} from ${record.uri}`);
   }
 
   async function onOutcome(entry, receipt) {
     if (entry.result !== "up" && entry.result !== "down") return;
-    const uri = recordUrl(receipt.sequence);
-    const hash = ethers.keccak256(ethers.toUtf8Bytes(canonicalize(entry)));
+    const record = { uri: recordUrl(receipt.sequence), keccak256: ethers.keccak256(ethers.toUtf8Bytes(canonicalize(entry))), round: entry.round };
     for (const [name, probBps] of entry.agents) {
       if (probBps === null || agentIds[name] === undefined) continue;
-      await rate(name, probBps, entry.result === "up", uri, hash).catch((err) => log("erc8004", `${name} failed: ${err.shortMessage || err.message}`));
+      await rate(name, probBps, entry.result === "up", record).catch((err) => log("erc8004", `${name} failed: ${err.shortMessage || err.message}`));
     }
   }
 
@@ -94,4 +98,4 @@ function reputationFor({ net, deployment, wallet, agentIds, log }) {
   });
 }
 
-module.exports = { IDENTITY_REGISTRY, REPUTATION_REGISTRY, brierBps, cardOf, cardFrom, ensNameOf, withEnsName, claimEnsName, registerAgent, reputationFor };
+module.exports = { IDENTITY_REGISTRY, REPUTATION_REGISTRY, brierBps, cardOf, cardFrom, ensNameOf, withEnsName, claimEnsName, refreshCard, registerAgent, reputationFor };

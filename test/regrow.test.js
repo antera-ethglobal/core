@@ -61,7 +61,7 @@ function world({ failAt, fleet = FLEET } = {}) {
     chain: {
       round: async () => 13,
       findAccount: async () => null,
-      createAccount: async ({ fundHbar }) => step("createAccount", `0.0.${9000 + fundHbar}`),
+      createAccount: async ({ fundHbar }) => step("createAccount", `0.0.${9000 + Math.floor(fundHbar)}`),
       findIdentity: async () => null,
       register: async ({ card }) => step("register", card.length > 0 ? 409 : 0),
       publish: async (entry) => step("publish", { sequence: 61, entry }),
@@ -145,8 +145,8 @@ describe("regrowing the fleet", () => {
     assert.equal(pickParent([agent("llm", 9000), agent("trend", 1000)], "trend"), null);
     assert.equal(childLabel("basis", 2, new Set()), "basis-g2");
     assert.equal(childLabel("basis", 2, new Set(["basis-g2", "basis-g2b"])), "basis-g2c");
-    assert.equal(fundingFor(1), 6);
-    assert.equal(fundingFor(2), 7);
+    assert.equal(fundingFor(1), 7.5);
+    assert.equal(fundingFor(2), 8.5);
   });
 
   it("plans the child, its name and its parameters from the replaced agent and the round", () => {
@@ -161,7 +161,7 @@ describe("regrowing the fleet", () => {
       params: { k: 27.97, deadband: 0 },
       mutation: { k: { from: 25, to: 27.97 } },
       bondHbar: 1,
-      fundHbar: 6,
+      fundHbar: 7.5,
       text: "basis text. Regrown from basis with changed parameters.",
     });
     const grown = [...FLEET, agent("basis-g2", 8000, { strategy: "basis", params: plan.params, generation: 2 })];
@@ -206,7 +206,7 @@ describe("regrowing the fleet", () => {
     assert.equal(result.plan.child, "basis-g2");
     assert.equal(result.allowed, true);
     assert.equal(result.steps.length, 4);
-    assert.equal(result.estimate.operatorHbar, 7.12);
+    assert.equal(result.estimate.operatorHbar, 8.62);
     assert.deepEqual(calls, []);
     assert.deepEqual(store.journal.read(), {});
     assert.deepEqual(Object.keys(store.accounts.read()), ["quant"]);
@@ -217,7 +217,7 @@ describe("regrowing the fleet", () => {
     const result = await regrow.run();
     assert.equal(result.done, true);
     assert.deepEqual(calls, ["newKey", "createAccount", "register", "ensureAgent", "publish"]);
-    assert.deepEqual(store.accounts.read()["basis-g2"], { id: "0.0.9006", key: KEY, evmAddress: ADDRESS.toLowerCase() });
+    assert.deepEqual(store.accounts.read()["basis-g2"], { id: "0.0.9007", key: KEY, evmAddress: ADDRESS.toLowerCase() });
     assert.deepEqual(store.identity.read(), { agents: { trend: 375, "basis-g2": 409 }, identityRegistry: "0x8004" });
     assert.deepEqual(store.ens.read().agents["basis-g2"], { name: "basis-g2.antera.eth", agentId: 409, address: ADDRESS });
     assert.equal(Object.keys(store.ens.read().agents).length, 2);
@@ -230,7 +230,7 @@ describe("regrowing the fleet", () => {
     assert.equal(sent.consent.name, "basis-g2.antera.eth");
     assert.deepEqual(store.consents.read()["basis-g2"], sent.consent);
     const entry = store.journal.read().regrown["basis-g2"];
-    assert.deepEqual([entry.account, entry.agentId, entry.name, entry.record, entry.done], ["0.0.9006", 409, "basis-g2.antera.eth", 61, true]);
+    assert.deepEqual([entry.account, entry.agentId, entry.name, entry.record, entry.done], ["0.0.9007", 409, "basis-g2.antera.eth", 61, true]);
     assert.ok(!lines.join("\n").includes(KEY.slice(2)));
     assert.ok(!JSON.stringify(store.journal.read()).includes(KEY.slice(2)));
     await assert.rejects(regrow.run({ replaced: "trend" }), /already replaced by basis-g2/);

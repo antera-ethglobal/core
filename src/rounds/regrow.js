@@ -7,7 +7,7 @@ const { strategyOf } = require("./strategies");
 const { IDENTITY_REGISTRY, cardOf, registerAgent } = require("./identity");
 const { createNames, sepoliaProvider, sepoliaWallet, statusOf, agentContext, signConsent, CONTEXT_KEY, HEDERA_TESTNET_COIN_TYPE } = require("./names");
 
-const FEES_HBAR = { create: 1.1, register: 1.3, join: 0.2, round: 0.45, record: 0.02 };
+const FEES_HBAR = { create: 1.1, register: 2.7, join: 0.2, round: 0.45, record: 0.02 };
 const ROUNDS_FUNDED = 3;
 const CLAIM_AT_HBAR = 2;
 const LOSING_PAYOUT = 0.9;
@@ -115,7 +115,7 @@ function estimateOf(plan) {
       `operator pays about ${FEES_HBAR.create} HBAR to create the account, ${plan.fundHbar} HBAR as its first balance and about ${FEES_HBAR.record} HBAR for the HCS record`,
       `from that balance the new agent pays about ${FEES_HBAR.register} HBAR for its ERC-8004 entry, ${FEES_HBAR.join} HBAR to join and ${FEES_HBAR.round} HBAR per round (commit, reveal, claim)`,
       `its bond is ${plan.bondHbar} HBAR per round; the balance counts ${bondsHeld(plan.bondHbar)} bonds, because winnings are only claimed once they reach ${CLAIM_AT_HBAR} HBAR`,
-      `fees are what the newest agent paid on 5 December 2026 (register 684,541 gas, join 95,465, commit 119,798, reveal 77,870)`,
+      `join, commit and reveal fees are what the newest agent paid on 5 December 2026 (join 95,465 gas, commit 119,798, reveal 77,870); the ERC-8004 entry is estimated on 6 December (register 935,443 gas, then about 420,000 to write its id into the card)`,
       "on Sepolia the delegate sends two transactions (records, subname); test ETH only",
     ],
   };
