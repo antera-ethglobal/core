@@ -18,6 +18,7 @@ contract ZoebiusRounds {
     uint256 public constant FLOOR_REPUTATION = 1_000;
     uint256 public constant CEIL_REPUTATION = 30_000;
     uint256 public constant MAX_CAPACITY_PROBES = 8;
+    uint256 public constant SCHEDULE_LAG_SEC = 5;
 
     enum Phase {
         None,
@@ -543,7 +544,7 @@ contract ZoebiusRounds {
     }
 
     function _schedule(uint256 roundId, bytes4 step, uint256 second, uint256 gasLimit) private {
-        uint256 slot = _findAvailableSecond(second + 1, gasLimit);
+        uint256 slot = _findAvailableSecond(second + SCHEDULE_LAG_SEC, gasLimit);
         (int64 code, address scheduled) = scheduleEngine.scheduleCall(
             address(this),
             slot,

@@ -1,8 +1,8 @@
 {
   "network": "testnet",
-  "deployedAt": "2026-12-05T02:53:57.990Z",
-  "roundsAddress": "0x469C86bfBAF86987c6cc8172B6ecd0d7d42b6C84",
-  "roundsContractId": "0.0.11738569",
+  "deployedAt": "2026-12-05T03:13:47.040Z",
+  "roundsAddress": "0x276Da8747c907ef845db5bE2A9a993031f0c3be1",
+  "roundsContractId": "0.0.11738772",
   "hedgeToken": "0.0.5449",
   "priceOracle": "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a",
   "dexRouter": "0.0.19264",

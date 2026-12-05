@@ -3,8 +3,8 @@ import { createPublicClient, encodeAbiParameters, encodeFunctionData, http, kecc
 const TINY = 1e8;
 
 export const ROUNDS = {
-  address: process.env.NEXT_PUBLIC_ROUNDS_ADDRESS || "0x469C86bfBAF86987c6cc8172B6ecd0d7d42b6C84",
-  contractId: process.env.NEXT_PUBLIC_ROUNDS_CONTRACT_ID || "0.0.11738569",
+  address: process.env.NEXT_PUBLIC_ROUNDS_ADDRESS || "0x276Da8747c907ef845db5bE2A9a993031f0c3be1",
+  contractId: process.env.NEXT_PUBLIC_ROUNDS_CONTRACT_ID || "0.0.11738772",
   topicId: process.env.NEXT_PUBLIC_ROUNDS_TOPIC_ID || "0.0.11724547",
   rpcUrl: process.env.NEXT_PUBLIC_HEDERA_RPC_URL || "https://testnet.hashio.io/api",
   mirrorUrl: process.env.NEXT_PUBLIC_MIRROR_NODE_URL || "https://testnet.mirrornode.hedera.com/api/v1",
