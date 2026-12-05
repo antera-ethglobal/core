@@ -31,7 +31,8 @@ const REGISTRY = parseAbi([
   "function findOwner(string label) view returns (address)",
   "event LabelRegistered(uint256 indexed tokenId, bytes32 indexed labelHash, string label, address owner, uint64 expiry, address indexed sender)",
 ]);
-const AGENT_REGISTRY = parseAbi(["function ownerOf(uint256 agentId) view returns (address)"]);
+const AGENT_REGISTRY = parseAbi(["function ownerOf(uint256 agentId) view returns (address)", "function tokenURI(uint256 agentId) view returns (string)"]);
+const JSON_URI = "data:application/json;base64,";
 const CONSENT_TYPES = {
   Consent: [
     { name: "node", type: "bytes32" },
@@ -65,6 +66,16 @@ export function parseContext(text) {
 export function parseRegistration(key) {
   const match = /^agent-registration\[(0x[0-9a-fA-F]+)\]\[([^[\]]+)\]$/.exec(key || "");
   return match ? { registry: match[1].toLowerCase(), agentId: match[2] } : null;
+}
+
+export function claimOf(uri, name) {
+  if (!uri || !uri.startsWith(JSON_URI)) return null;
+  try {
+    const services = JSON.parse(atob(uri.slice(JSON_URI.length))).services || [];
+    return services.some((service) => service.name === "ENS" && service.endpoint === name);
+  } catch {
+    return null;
+  }
 }
 
 async function labelsUnder(subregistry) {
@@ -108,15 +119,18 @@ async function readAgent(label) {
   const address = addressBytes.length === 42 ? getAddress(addressBytes) : null;
   const registration = parseRegistration(context?.registration);
   const ours = registration?.registry === ENS.agentRegistry7930;
-  const [link, owner, consent] = await Promise.all([
+  const entry = (functionName) => hedera.readContract({ address: ENS.agentRegistry, abi: AGENT_REGISTRY, functionName, args: [BigInt(registration.agentId)] }).catch(() => null);
+  const [link, owner, card, consent] = await Promise.all([
     registration ? record(name, "text", [context.registration]) : "",
-    ours ? hedera.readContract({ address: ENS.agentRegistry, abi: AGENT_REGISTRY, functionName: "ownerOf", args: [BigInt(registration.agentId)] }).catch(() => null) : null,
+    ours ? entry("ownerOf") : null,
+    ours ? entry("tokenURI") : null,
     address ? consentOf(name, address) : null,
   ]);
   const checks = {
     linked: link !== "",
     owned: Boolean(owner && address && getAddress(owner) === address),
     consented: consent ? consent.ok : null,
+    claimed: claimOf(card, name),
   };
   return {
     label,
@@ -162,6 +176,7 @@ export const checkList = (agent) => [
     ok: agent.checks.consented === true,
     text: agent.checks.consented === null ? "the account has not signed its consent yet" : agent.checks.consented ? "the account signed its consent to be listed" : "the consent signature does not check out",
   },
+  { ok: agent.checks.claimed === true, text: agent.checks.claimed ? "its registry entry names this ENS name" : "its registry entry does not name this ENS name yet" },
 ];
 
 export const explainChecks = (agent) => checkList(agent).map((check) => check.text).join("; ");
