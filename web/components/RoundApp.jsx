@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "./Providers";
 import { TxButton, VerifyBadge, fmt } from "./ui";
 import { LiveClock, LiveField, LivePrice, LiveScores } from "./RoundViz";
+import { Backtest } from "./Backtest";
 import { RepBar } from "./viz/RepBar";
 import { Ticker } from "./viz/Ticker";
 import { PnlBars } from "./viz/PnlBars";
@@ -416,6 +417,7 @@ export function RoundApp() {
         <div style={{ marginTop: "24px" }}><RoundCard s={s} stage={stage} now={now} /></div>
         {error ? <p className="mono" style={{ color: "var(--loss)", marginTop: "8px" }}>{error}</p> : null}
         <div style={{ marginTop: "14px" }}><Scoreboard s={s} /></div>
+        <div style={{ marginTop: "14px" }}><Backtest /></div>
       </section>
       <section className="col-wide section-gap-sm">
         <div className="play-grid">
