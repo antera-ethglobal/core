@@ -58,7 +58,8 @@ const dnsName = (name) => ethers.dnsEncode(name, 255);
 
 const statusOf = ({ joined, reputation }, pruneBelow) => (joined && reputation < pruneBelow ? "pruned" : "active");
 
-function agentContext({ label, text, contractId, bondHbar, registry7930, agentId, status = "active" }) {
+function agentContext({ label, text, contractId, bondHbar, registry7930, agentId, status = "active", strategy, params, parent, generation, replaces }) {
+  const lineage = Object.entries({ strategy, params, parent, generation, replaces }).filter(([, value]) => value !== undefined);
   return JSON.stringify({
     name: label,
     description: text,
@@ -66,6 +67,7 @@ function agentContext({ label, text, contractId, bondHbar, registry7930, agentId
     bondHbar,
     registration: registrationKey(registry7930, agentId),
     status,
+    ...Object.fromEntries(lineage),
   });
 }
 
