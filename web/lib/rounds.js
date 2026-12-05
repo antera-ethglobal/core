@@ -118,6 +118,14 @@ async function readRound(id) {
   };
 }
 
+const CUT_AT = { forecast: 200, blend: 160 };
+const textOf = (base64) => new TextDecoder().decode(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+
+export function wholeWords(text, cap) {
+  if (!text || text.length < cap || /[.!?…]$/.test(text)) return text;
+  return `${text.slice(0, text.lastIndexOf(" "))}…`;
+}
+
 async function readTopic() {
   try {
     const res = await fetch(`${ROUNDS.mirrorUrl}/topics/${ROUNDS.topicId}/messages?order=desc&limit=100`);
@@ -126,11 +134,11 @@ async function readTopic() {
     const records = new Map();
     for (const m of messages) {
       try {
-        const e = JSON.parse(atob(m.message));
+        const e = JSON.parse(textOf(m.message));
         if (e.contract !== ROUNDS.contractId) continue;
-        if (e.kind === "forecast" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: e.rationale, model: e.model, at: m.consensus_timestamp });
+        if (e.kind === "forecast" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: wholeWords(e.rationale, CUT_AT.forecast), model: e.model, at: m.consensus_timestamp });
         if (e.kind === "decision" || e.kind === "outcome") records.set(`${e.kind}:${e.round}`, Number(m.sequence_number));
-        if (e.kind === "blend" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: e.reason, model: e.model, discount: e.discount, at: m.consensus_timestamp });
+        if (e.kind === "blend" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: wholeWords(e.reason, CUT_AT.blend), model: e.model, discount: e.discount, at: m.consensus_timestamp });
       } catch {}
     }
     return { reasons, records, count: Number(messages[0]?.sequence_number || 0) };
