@@ -12,6 +12,7 @@ const NETWORKS = {
     targetTokenId: "0.0.1183558",
     targetTokenSymbol: "SAUCE",
     targetTokenDecimals: 6,
+    hedgeTokenId: "0.0.5449",
     nativeDecimals: 8,
     weibarsPerUnit: 10_000_000_000n,
     x402FacilitatorUrl: "https://api.testnet.blocky402.com",
@@ -29,6 +30,7 @@ const NETWORKS = {
     targetTokenId: "0.0.731861",
     targetTokenSymbol: "SAUCE",
     targetTokenDecimals: 6,
+    hedgeTokenId: "0.0.456858",
     nativeDecimals: 8,
     weibarsPerUnit: 10_000_000_000n,
     x402FacilitatorUrl: "https://api.blocky402.com",
@@ -52,6 +54,7 @@ function getNetworkConfig(networkName = process.env.HEDERA_NETWORK || "testnet")
     dexRouter: entityIdToAddress(cfg.dexRouterId),
     wrappedNative: entityIdToAddress(cfg.wrappedNativeId),
     targetToken: entityIdToAddress(cfg.targetTokenId),
+    hedgeToken: entityIdToAddress(cfg.hedgeTokenId),
   };
 }
 
