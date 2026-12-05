@@ -12,19 +12,12 @@ const { createPriceHistory } = require("../src/rounds/market");
 const { createAgent, PHASE } = require("../src/rounds/agent");
 const { createRecorder } = require("../src/rounds/recorder");
 const { createKeeper } = require("../src/rounds/keeper");
+const { ROSTER, JUDGE } = require("../src/rounds/roster");
 
 loadEnv();
 
 const ROOT = path.join(__dirname, "..");
 const TICK_MS = 15_000;
-const ROSTER = [
-  { name: "trend", account: "quant", bondHbar: 2 },
-  { name: "meanrev", account: "meanrev", bondHbar: 1.5 },
-  { name: "vol", account: "wave", bondHbar: 1 },
-  { name: "echo", account: "reckless", bondHbar: 1.2 },
-  { name: "llm", account: "gen2", bondHbar: 2 },
-];
-const JUDGE = { name: "judge", account: "judge", bondHbar: 2 };
 
 const log = (who, msg) => console.log(`${new Date().toISOString().slice(11, 19)} ${who.padEnd(8)} ${msg}`);
 
