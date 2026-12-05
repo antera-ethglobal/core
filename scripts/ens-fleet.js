@@ -4,7 +4,8 @@ const { ethers } = require("ethers");
 const { loadEnv } = require("../src/config/env");
 const { getNetworkConfig } = require("../src/config/networks");
 const { ROSTER, JUDGE } = require("../src/rounds/roster");
-const { createNames, sepoliaWallet, agentContext } = require("../src/rounds/names");
+const { ROUNDS_ABI } = require("../src/rounds/abi");
+const { createNames, sepoliaWallet, agentContext, statusOf } = require("../src/rounds/names");
 
 const ROOT = path.join(__dirname, "..");
 const ENS_FILE = path.join(ROOT, "deployments", "sepolia-ens.json");
@@ -22,7 +23,10 @@ async function main() {
   const identity = readJson(path.join(ROOT, "deployments", "testnet-identity.json"));
   const rounds = readJson(path.join(ROOT, "deployments", "testnet-rounds.json"));
   const net = getNetworkConfig("testnet");
-  const registry = new ethers.Contract(identity.identityRegistry, OWNER_ABI, new ethers.JsonRpcProvider(net.rpcUrl, net.chainId, { staticNetwork: true }));
+  const hedera = new ethers.JsonRpcProvider(net.rpcUrl, net.chainId, { staticNetwork: true });
+  const registry = new ethers.Contract(identity.identityRegistry, OWNER_ABI, hedera);
+  const contract = new ethers.Contract(rounds.roundsAddress, ROUNDS_ABI, hedera);
+  const pruneBelow = BigInt(rounds.config.pruneBelow);
   const names = createNames({ deployment: ens, wallet: sepoliaWallet() });
 
   for (const agent of [...ROSTER, JUDGE]) {
@@ -32,10 +36,11 @@ async function main() {
       continue;
     }
     const address = await registry.ownerOf(agentId);
-    const context = agentContext({ label: agent.name, text: agent.text, contractId: rounds.roundsContractId, bondHbar: agent.bondHbar, registry7930: ens.agentRegistry7930, agentId });
+    const status = statusOf(await contract.agents(address), pruneBelow);
+    const context = agentContext({ label: agent.name, text: agent.text, contractId: rounds.roundsContractId, bondHbar: agent.bondHbar, registry7930: ens.agentRegistry7930, agentId, status });
     const result = await names.ensureAgent({ label: agent.name, address, agentId, context, consent: consents[agent.name] }, { dryRun });
     const plan = [result.missing.length && `set ${result.missing.length} record(s)`, result.create && "create name", result.repoint && "move to the agents' resolver"].filter(Boolean).join(", ");
-    log(agent.name, `${result.name} -> ${address} #${agentId}: ${plan ? `${dryRun ? "would " : ""}${plan}` : "up to date"}`);
+    log(agent.name, `${result.name} -> ${address} #${agentId} ${status}: ${plan ? `${dryRun ? "would " : ""}${plan}` : "up to date"}`);
     for (const tx of result.sent) log(agent.name, `  ${tx.step} ${tx.hash}`);
     ens.agents[agent.name] = { name: result.name, agentId, address };
   }

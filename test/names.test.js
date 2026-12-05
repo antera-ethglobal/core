@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { ethers } = require("ethers");
-const { registrationKey, agentContext, signConsent, consentSigner, consentRecords, HEDERA_TESTNET_COIN_TYPE, HBAR_ON_HEDERA_TESTNET } = require("../src/rounds/names");
+const { registrationKey, agentContext, statusOf, signConsent, consentSigner, consentRecords, HEDERA_TESTNET_COIN_TYPE, HBAR_ON_HEDERA_TESTNET } = require("../src/rounds/names");
 
 const REGISTRY_7930 = "0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e";
 const NAME = "trend.antera.eth";
@@ -16,6 +16,12 @@ describe("ENS names for the agent fleet", () => {
   it("writes the agent description as JSON that points at the registry link record", () => {
     const context = JSON.parse(agentContext({ label: "trend", text: "Follows the trend.", contractId: "0.0.1", bondHbar: 2, registry7930: REGISTRY_7930, agentId: 375 }));
     assert.deepEqual(context, { name: "trend", description: "Follows the trend.", plays: "hedera:testnet:0.0.1", bondHbar: 2, registration: registrationKey(REGISTRY_7930, 375), status: "active" });
+  });
+
+  it("marks an agent pruned only once it has joined and fallen below the cut-off", () => {
+    assert.equal(statusOf({ joined: true, reputation: 2_241n }, 2_000n), "active");
+    assert.equal(statusOf({ joined: true, reputation: 1_999n }, 2_000n), "pruned");
+    assert.equal(statusOf({ joined: false, reputation: 0n }, 2_000n), "active");
   });
 
   it("signs an owned-account consent that only verifies for the same name and account", async () => {

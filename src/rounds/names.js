@@ -52,6 +52,8 @@ const CONSENT_TYPES = {
 const registrationKey = (registry7930, agentId) => `agent-registration[${registry7930}][${agentId}]`;
 const dnsName = (name) => ethers.dnsEncode(name, 255);
 
+const statusOf = ({ joined, reputation }, pruneBelow) => (joined && reputation < pruneBelow ? "pruned" : "active");
+
 function agentContext({ label, text, contractId, bondHbar, registry7930, agentId, status = "active" }) {
   return JSON.stringify({
     name: label,
@@ -188,6 +190,7 @@ module.exports = {
   sendCall,
   registrationKey,
   agentContext,
+  statusOf,
   signConsent,
   consentSigner,
   consentRecords,
