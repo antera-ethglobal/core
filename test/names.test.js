@@ -2,6 +2,8 @@ const assert = require("node:assert/strict");
 const { ethers } = require("ethers");
 const { registrationKey, agentContext, statusOf, signConsent, consentSigner, consentRecords, HEDERA_TESTNET_COIN_TYPE, HBAR_ON_HEDERA_TESTNET } = require("../src/rounds/names");
 
+const { cardOf, cardFrom, ensNameOf, withEnsName } = require("../src/rounds/identity");
+
 const REGISTRY_7930 = "0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e";
 const NAME = "trend.antera.eth";
 const NEXT_YEAR = Math.floor(Date.now() / 1000) + 365 * 86_400;
@@ -22,6 +24,20 @@ describe("ENS names for the agent fleet", () => {
     assert.equal(statusOf({ joined: true, reputation: 2_241n }, 2_000n), "active");
     assert.equal(statusOf({ joined: true, reputation: 1_999n }, 2_000n), "pruned");
     assert.equal(statusOf({ joined: false, reputation: 0n }, 2_000n), "active");
+  });
+
+  it("names the ENS name in the registry card once, and replaces an older one", () => {
+    const links = [{ name: "rounds-contract", endpoint: "https://example.org/contract" }];
+    const plain = cardFrom(cardOf({ name: "trend", text: "Follows the trend.", address: ethers.ZeroAddress, links }));
+    assert.equal(ensNameOf(plain), null);
+    assert.deepEqual(plain.services, links);
+    const named = withEnsName(plain, NAME);
+    assert.equal(ensNameOf(named), NAME);
+    assert.equal(named.services.length, 2);
+    const renamed = withEnsName(named, "gen2-trend.antera.eth");
+    assert.equal(ensNameOf(renamed), "gen2-trend.antera.eth");
+    assert.equal(renamed.services.length, 2);
+    assert.equal(ensNameOf(cardFrom(cardOf({ name: "trend", text: "x", address: ethers.ZeroAddress, links, ensName: NAME }))), NAME);
   });
 
   it("signs an owned-account consent that only verifies for the same name and account", async () => {

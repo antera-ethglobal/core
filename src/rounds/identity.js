@@ -8,8 +8,12 @@ const TAG_QUESTION = "hbar-usd-15m";
 const DECIMALS = 4;
 const BPS = 10_000;
 
+const ENS_SERVICE = "ENS";
+
 const IDENTITY_ABI = [
   "function register(string agentURI) returns (uint256 agentId)",
+  "function tokenURI(uint256 agentId) view returns (string)",
+  "function setAgentURI(uint256 agentId, string newURI)",
   "event Registered(uint256 indexed agentId, string agentURI, address indexed owner)",
 ];
 const REPUTATION_ABI = [
@@ -21,7 +25,16 @@ function brierBps(probBps, up) {
   return BPS - Math.round((gap * gap) / BPS);
 }
 
-function cardOf({ name, text, address, links }) {
+const uriOf = (card) => `data:application/json;base64,${Buffer.from(JSON.stringify(card)).toString("base64")}`;
+const cardFrom = (uri) => JSON.parse(Buffer.from(uri.split(",")[1], "base64").toString("utf8"));
+const ensNameOf = (card) => (card.services || []).find((s) => s.name === ENS_SERVICE)?.endpoint || null;
+
+function withEnsName(card, ensName) {
+  const others = (card.services || []).filter((s) => s.name !== ENS_SERVICE);
+  return { ...card, services: [...others, { name: ENS_SERVICE, endpoint: ensName }] };
+}
+
+function cardOf({ name, text, address, links, ensName }) {
   const card = {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: `zoebius-${name}`,
@@ -30,7 +43,16 @@ function cardOf({ name, text, address, links }) {
     registrations: [{ agentRegistry: `eip155:296:${IDENTITY_REGISTRY}` }],
     wallet: address,
   };
-  return `data:application/json;base64,${Buffer.from(JSON.stringify(card)).toString("base64")}`;
+  return uriOf(ensName ? withEnsName(card, ensName) : card);
+}
+
+async function claimEnsName(wallet, agentId, ensName, { dryRun = false } = {}) {
+  const registry = new ethers.Contract(IDENTITY_REGISTRY, IDENTITY_ABI, wallet.provider);
+  const card = cardFrom(await registry.tokenURI(agentId));
+  if (ensNameOf(card) === ensName) return { changed: false };
+  if (dryRun) return { changed: true };
+  const receipt = await (await registry.connect(wallet).setAgentURI(agentId, uriOf(withEnsName(card, ensName)))).wait();
+  return { changed: true, hash: receipt.hash };
 }
 
 async function registerAgent(wallet, card) {
@@ -72,4 +94,4 @@ function reputationFor({ net, deployment, wallet, agentIds, log }) {
   });
 }
 
-module.exports = { IDENTITY_REGISTRY, REPUTATION_REGISTRY, brierBps, cardOf, registerAgent, reputationFor };
+module.exports = { IDENTITY_REGISTRY, REPUTATION_REGISTRY, brierBps, cardOf, cardFrom, ensNameOf, withEnsName, claimEnsName, registerAgent, reputationFor };
