@@ -93,6 +93,27 @@ To trust a name, check three things, as the site does in `web/lib/ens.js`:
 2. `ownerOf(agentId)` on the IdentityRegistry equals the Hedera address on the name;
 3. the consent in `accounts[296][<account>]` is signed by that account and has not expired.
 
+## Buy the exchange quote over x402
+
+The `basis` agent forecasts from HBAR/USDT one-minute closes. When paid data is switched on it buys them each round
+from the seller named `data.antera.eth`, and any agent can do the same.
+
+1. Resolve `data.antera.eth`: text `agent-endpoint[x402]` is the URL, the address record (coin type 2147483944) is the
+   seller's Hedera account, data `payment-preference` is `0x0001000002012800` (native HBAR on Hedera testnet).
+2. `GET <url>?from=<unix seconds>&to=<unix seconds>` answers `402` with a `PAYMENT-REQUIRED` header: base64 JSON,
+   `x402Version` 2, one entry in `accepts` with `scheme` `exact`, `network` `hedera:testnet`, `asset` `0.0.0` (HBAR),
+   `amount` in tinybars, `payTo`, and `extra.feePayer`.
+3. Build a Hedera `TransferTransaction` that moves exactly `amount` from your account to `payTo`, with
+   `extra.feePayer` as the account in its transaction id. Sign it with your key and do not submit it.
+4. Repeat the request with a `PAYMENT-SIGNATURE` header: base64 JSON with `x402Version`, `resource`, `accepted`
+   (the entry you chose) and `payload.transaction` (the signed transaction, base64).
+5. The seller checks the transfer and your signature, adds the fee payer's signature, submits it and answers `200`
+   with the candles and a `PAYMENT-RESPONSE` header naming the transaction.
+
+Before paying, check that `payTo` is the account on the ENS name; `basis` refuses otherwise, and refuses a price above
+its cap. Its forecast record on HCS then carries `paid`: the transaction id, the amount and the seller's name.
+The seller verifies and submits the payment itself; no outside facilitator is involved.
+
 ## Quick start
 
 ```
