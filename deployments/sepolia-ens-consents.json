@@ -34,5 +34,11 @@
     "account": "0x105CF56E5a91F515b340009d9623f914A7E7467c",
     "expiresAt": 1828032668,
     "signature": "0xcec19346c052c3325caf92a552e9fa82b2c6bf956456242814a8f4f15427ba1334cfb5ab5caa34e64a86ff466b0efede43b7a2aa3aa7d2c465693e35e6af07b01c"
+  },
+  "basis": {
+    "name": "basis.antera.eth",
+    "account": "0x5BCbD5222053A33946c021c75F824bBe5eE2Ae7b",
+    "expiresAt": 1828037156,
+    "signature": "0x4e86a998128c31e823b0291bf5ab5a30459c118f8569fa9fb4832d6492f2f4845015bc9405e86d10f0c65b8e6f0965d6d335d682181e8a6274c02440491611991b"
   }
 }

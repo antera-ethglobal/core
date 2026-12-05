@@ -43,6 +43,11 @@
       "name": "judge.antera.eth",
       "agentId": 380,
       "address": "0x105CF56E5a91F515b340009d9623f914A7E7467c"
+    },
+    "basis": {
+      "name": "basis.antera.eth",
+      "agentId": 408,
+      "address": "0x5BCbD5222053A33946c021c75F824bBe5eE2Ae7b"
     }
   },
   "transactions": {
