@@ -2,10 +2,10 @@ const { ethers } = require("ethers");
 const { clampBps } = require("./forecasters");
 const { PHASE, GAS } = require("./agent");
 const { marketLines } = require("./marketText");
+const { isJudgeTime } = require("./judgeWindow");
 
 const PROMPT_VERSION = "blend-v2";
 const RECORD_DEPTH = 5;
-const MARGIN_SEC = 8;
 const CLAIM_AT = 2n * 100_000_000n;
 const BLEND_GAS = 400_000;
 
@@ -109,7 +109,7 @@ function createAggregator({ name, wallet, rounds, bondHbar, weibarsPerUnit, llm,
     if (Number(status.phase) !== PHASE.Open) return;
     if ((await rounds.aggregator()).toLowerCase() !== address.toLowerCase()) return;
     const decideAt = Number(await rounds.decideAt(status.roundId));
-    if (now < Number(status.revealEnd) + 3 || now >= decideAt - MARGIN_SEC) return;
+    if (!isJudgeTime(now, Number(status.revealEnd), decideAt)) return;
     if ((await rounds.entryOf(status.roundId, address)).bond !== 0n) return;
     await blendRound(status, context);
   }
