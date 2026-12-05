@@ -40,6 +40,17 @@ const CONSENT_TYPES = {
 const registrationKey = (registry7930, agentId) => `agent-registration[${registry7930}][${agentId}]`;
 const dnsName = (name) => ethers.dnsEncode(name, 255);
 
+function agentContext({ label, text, contractId, bondHbar, registry7930, agentId, status = "active" }) {
+  return JSON.stringify({
+    name: label,
+    description: text,
+    plays: `hedera:testnet:${contractId}`,
+    bondHbar,
+    registration: registrationKey(registry7930, agentId),
+    status,
+  });
+}
+
 function setterFor(name, record) {
   if (record.type === "text") return SETTERS.encodeFunctionData("setText", [dnsName(name), record.key, record.value]);
   if (record.type === "data") return SETTERS.encodeFunctionData("setData", [dnsName(name), record.key, record.value]);
@@ -161,6 +172,7 @@ module.exports = {
   sepoliaWallet,
   sendCall,
   registrationKey,
+  agentContext,
   signConsent,
   consentSigner,
   consentRecords,
