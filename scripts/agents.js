@@ -4,11 +4,12 @@ const { ethers } = require("ethers");
 const { loadEnv, resolveOperator } = require("../src/config/env");
 const { getNetworkConfig } = require("../src/config/networks");
 const { createHederaAuditBus } = require("../src/adapters/hedera/auditBus");
-const forecasters = require("../src/rounds/forecasters");
+const baseForecasters = require("../src/rounds/forecasters");
+const { basis } = require("../src/rounds/basis");
 const { createLlmClient } = require("../src/rounds/llmClient");
 const { createLlmForecaster } = require("../src/rounds/llmForecaster");
 const { createAggregator } = require("../src/rounds/aggregator");
-const { createPriceHistory } = require("../src/rounds/market");
+const { createPrintHistory, marketAt } = require("../src/rounds/market");
 const { createAgent, PHASE } = require("../src/rounds/agent");
 const { createRecorder } = require("../src/rounds/recorder");
 const { createKeeper } = require("../src/rounds/keeper");
@@ -16,6 +17,8 @@ const { reputationFor } = require("../src/rounds/identity");
 const { ROSTER, JUDGE } = require("../src/rounds/roster");
 
 loadEnv();
+
+const forecasters = { ...baseForecasters, basis };
 
 const ROOT = path.join(__dirname, "..");
 const TICK_MS = 15_000;
@@ -54,7 +57,7 @@ async function main() {
   const abi = JSON.parse(fs.readFileSync(path.join(ROOT, "artifacts/contracts/ZoebiusRounds.sol/ZoebiusRounds.json"), "utf8")).abi;
   const provider = new ethers.JsonRpcProvider(net.rpcUrl, net.chainId, { staticNetwork: true });
   const rounds = new ethers.Contract(deployment.roundsAddress, abi, provider);
-  const history = createPriceHistory(provider, net.priceOracle);
+  const history = createPrintHistory(provider, net.priceOracle);
   const client = createLlmClient();
   const llm = createLlmForecaster(client);
   const horizonMin = Math.round(Number(deployment.config.horizonSec) / 60);
@@ -64,7 +67,12 @@ async function main() {
   const names = new Map(Object.entries(accounts).map(([role, acct]) => [new ethers.Wallet(acct.key).address.toLowerCase(), ROSTER.find((r) => r.account === role)?.name || role]));
   const nameOf = (address) => names.get(address.toLowerCase()) || `external-${address.slice(2, 8).toLowerCase()}`;
 
-  const agents = ROSTER.map((r) => {
+  const seated = ROSTER.filter((r) => {
+    if (accounts[r.account]) return true;
+    log(r.name, `sitting out: no "${r.account}" account in .accounts.testnet.json`);
+    return false;
+  });
+  const agents = seated.map((r) => {
     const acct = accounts[r.account];
     const bus = busFor(acct);
     return createAgent({
@@ -114,9 +122,11 @@ async function main() {
       const status = await rounds.status();
       const now = Math.floor(Date.now() / 1000);
       if (await keeper.tick(status, now)) continue;
-      const prices = await history();
+      const prints = await history();
+      const prices = prints.map((p) => p.price);
+      const market = await marketAt(prints, now).catch((err) => log("market", err.message) ?? null);
       const last = status.roundId > 1n ? await rounds.getRound(status.roundId - 1n) : null;
-      const context = { prices, horizonMin, lastConsensusBps: last && Number(last.phase) === PHASE.Settled ? Number(last.consensusBps) : 0 };
+      const context = { prices, market, horizonMin, lastConsensusBps: last && Number(last.phase) === PHASE.Settled ? Number(last.consensusBps) : 0 };
       await recorder.tick(status).catch((err) => log("arena", `hcs record failed: ${err.shortMessage || err.message}`));
       for (const agent of agents) {
         await agent.tick(status, Math.floor(Date.now() / 1000), context).catch((err) => log(agent.name, `error: ${err.shortMessage || err.message}`));

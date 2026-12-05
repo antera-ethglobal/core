@@ -13,7 +13,7 @@ const { buildHederaSdkClient } = require("../src/adapters/hedera/auditBus");
 
 loadEnv();
 
-const ROLES = ["quant", "meanrev", "reckless", "gen2", "wave", "judge"];
+const ROLES = ["quant", "meanrev", "reckless", "gen2", "wave", "judge", "basis"];
 const TARGET_HBAR_BY_ROLE = {
   quant: 35,
   meanrev: 20,
@@ -21,6 +21,7 @@ const TARGET_HBAR_BY_ROLE = {
   gen2: 25,
   wave: 20,
   judge: 25,
+  basis: 20,
 };
 
 async function fetchHbarBalance(mirrorUrl, accountId) {
