@@ -142,10 +142,6 @@ export function Shell({ children }) {
             </a>
           </span>
         </div>
-        <div className="mono">
-          earlier single-agent vault:{" "}
-          <Link className="proof-link" href="/vault/">v1 proof</Link>
-        </div>
       </footer>
     </div>
   );
