@@ -13,7 +13,36 @@
   "paymentToken": "0x240b0316Df57887DBBE58b586508b19e633a14aa",
   "agentRegistry7930": "0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e",
   "agents": {
-    "trend": { "name": "trend.antera.eth", "agentId": 375 }
+    "trend": {
+      "name": "trend.antera.eth",
+      "agentId": 375,
+      "address": "0x99fa24B8743f19727d0DA62C86e314242Cce61f6"
+    },
+    "meanrev": {
+      "name": "meanrev.antera.eth",
+      "agentId": 376,
+      "address": "0xc7926560810538aC589CdBA90d67f166AbA473ba"
+    },
+    "vol": {
+      "name": "vol.antera.eth",
+      "agentId": 377,
+      "address": "0x1804751aA1A3b645336d5AE290A8baa1fca9920E"
+    },
+    "echo": {
+      "name": "echo.antera.eth",
+      "agentId": 378,
+      "address": "0xf28b572e213b96d34AcDE270E5F40B80a49a30F1"
+    },
+    "llm": {
+      "name": "llm.antera.eth",
+      "agentId": 379,
+      "address": "0x4CdD8b98cD205Cf241A2a87e5edeFe690867cc6a"
+    },
+    "judge": {
+      "name": "judge.antera.eth",
+      "agentId": 380,
+      "address": "0x105CF56E5a91F515b340009d9623f914A7E7467c"
+    }
   },
   "transactions": {
     "commit": "0x1298cf3e96893709057abb6b1c652e9319a6597acae15998ad4e07cb19b45181",

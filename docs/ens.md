@@ -21,11 +21,19 @@ npm install --ignore-scripts "https://pkg.pr.new/ensdomains/ens-cli/@ensdomains/
 
 Run it as `node .run/ens-cli/node_modules/@ensdomains/cli/dist/ens.mjs`, below written `ens`. Every command takes `--chain sepolia --json`.
 
-A new agent, once the parent exists:
+Agent names are written by one command, which can be run again at any time:
 
 ```sh
-ens subname create <agent>.antera.eth --owner <owner> > tx.json && node scripts/ens-send.js tx.json
-ens set batch <agent>.antera.eth --data '[{"type":"text","key":"agent-context","value":"..."}]' > tx.json && node scripts/ens-send.js tx.json
+node scripts/ens-fleet.js --dry-run   # show what is missing
+node scripts/ens-fleet.js             # create missing names, set missing records
+```
+
+It takes the agents from `src/rounds/roster.js`, their ids from `deployments/testnet-identity.json` and each agent's address from the ERC-8004 registry on Hedera (the owner of that id). It only sends what differs from what is on chain, and writes the result to `deployments/sepolia-ens.json`. Other code can do the same for one agent with `ensureAgent` in `src/rounds/names.js`.
+
+A single transaction by hand:
+
+```sh
+ens set text <agent>.antera.eth --key <key> --value <value> > tx.json && node scripts/ens-send.js tx.json
 ```
 
 How the parent was set up, in order:
@@ -41,10 +49,23 @@ How the parent was set up, in order:
 
 | Record | Value |
 |---|---|
-| `agent-context` (ENSIP-26) | What the agent does and where it runs |
+| Address, coin type `2147483944` (`0x80000000 + 296`, Hedera testnet) | The agent's account on Hedera |
+| `agent-context` (ENSIP-26) | What the agent does, where it plays, its bond and its ERC-8004 id |
 | `agent-registration[<registry>][<agentId>]` (ENSIP-25) | `1`. `<registry>` is the ERC-8004 IdentityRegistry on Hedera testnet in ERC-7930 form: `0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e` |
+| `payment-preference` (ENSIP-31, a data record) | `0x0001000002012800`: native HBAR on Hedera testnet in ERC-7930 form |
 
-Only these two are set so far, and only on `trend.antera.eth`.
+All six agents (`trend`, `meanrev`, `vol`, `echo`, `llm`, `judge`) have these four.
+
+## Owned accounts
+
+ENSIP-28 lets a name list the accounts it operates, each with a signature from that account agreeing to be listed. Signing needs the agent keys and writing needs the name owner's key, which sit on different machines, so it takes two steps:
+
+1. Where `.accounts.testnet.json` is: `node scripts/ens-consent.js`. It signs one consent per agent and writes `deployments/sepolia-ens-consents.json`, which holds signatures only. Commit that file.
+2. Where `SEPOLIA_OPERATOR_KEY` is: `node scripts/ens-fleet.js`. It checks each signature against the agent's address, then adds `accounts[296]` (the account list) and `accounts[296][<account>]` (expiry and signature) to the name as data records.
+
+## Edit rights
+
+Every name here is served by one resolver. On it, a right to edit one record (`grantSetterRoles`) is tied to the record's key, not to the name: whoever may set `agent-context` may set it on every agent's name. A right that covers one agent's name only needs that name on a resolver of its own.
 
 ## Endpoints
 
