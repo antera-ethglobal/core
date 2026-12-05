@@ -242,6 +242,11 @@ function History({ s }) {
           <div className="round-main">
             <div>Group said <span className="ink">{groupLine(r)}</span> · price went {r.up ? "up" : "down"} (${fmt(r.entryPrice, 5)} → ${fmt(r.exitPrice, 5)})</div>
             <div className="mono">{r.agents.length} agents · {r.traded !== 0 ? `${moveOf(r)} · ${r.pnl >= 0 ? "+" : ""}${fmt(r.pnl, 4)} HBAR against doing nothing` : "no trade"}</div>
+            {r.hcs.decision || r.hcs.outcome ? (
+              <a className="rationale-line" href={link("topic", ROUNDS.topicId)} target="_blank" rel="noreferrer">
+                on HCS: {[r.hcs.decision && `decision #${r.hcs.decision}`, r.hcs.outcome && `outcome #${r.hcs.outcome}`].filter(Boolean).join(" · ")}
+              </a>
+            ) : null}
           </div>
         </div>
       ))}
@@ -275,7 +280,7 @@ export function RoundApp() {
         <AgentsTable s={s} />
       </section>
       <section className="col-wide section-gap-sm">
-        <div className="section-head"><h2>Past rounds</h2><a className="proof-link" href={link("topic", ROUNDS.topicId)} target="_blank" rel="noreferrer">agents' reasons on HCS ↗</a><div className="section-rule" /></div>
+        <div className="section-head"><h2>Past rounds</h2><a className="proof-link" href={link("topic", ROUNDS.topicId)} target="_blank" rel="noreferrer">every forecast, decision and outcome on HCS ↗</a><div className="section-rule" /></div>
         <History s={s} />
       </section>
     </>

@@ -6,7 +6,7 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 export const ROUNDS = {
   address: process.env.NEXT_PUBLIC_ROUNDS_ADDRESS || "0xfA7Eb751E98Bd0b7344Ef540e703D687CBB505fF",
   contractId: process.env.NEXT_PUBLIC_ROUNDS_CONTRACT_ID || "0.0.11739184",
-  topicId: process.env.NEXT_PUBLIC_ROUNDS_TOPIC_ID || "0.0.11724547",
+  topicId: process.env.NEXT_PUBLIC_ROUNDS_TOPIC_ID || "0.0.11745882",
   rpcUrl: process.env.NEXT_PUBLIC_HEDERA_RPC_URL || "https://testnet.hashio.io/api",
   mirrorUrl: process.env.NEXT_PUBLIC_MIRROR_NODE_URL || "https://testnet.mirrornode.hedera.com/api/v1",
   explorer: "https://hashscan.io/testnet",
@@ -88,22 +88,24 @@ async function readRound(id) {
   };
 }
 
-async function readReasons() {
+async function readTopic() {
   try {
-    const res = await fetch(`${ROUNDS.mirrorUrl}/topics/${ROUNDS.topicId}/messages?order=desc&limit=50`);
+    const res = await fetch(`${ROUNDS.mirrorUrl}/topics/${ROUNDS.topicId}/messages?order=desc&limit=100`);
     const { messages = [] } = await res.json();
     const reasons = new Map();
+    const records = new Map();
     for (const m of messages) {
       try {
         const e = JSON.parse(atob(m.message));
         if (e.contract !== ROUNDS.contractId) continue;
         if (e.kind === "forecast" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: e.rationale, model: e.model, at: m.consensus_timestamp });
+        if (e.kind === "decision" || e.kind === "outcome") records.set(`${e.kind}:${e.round}`, Number(m.sequence_number));
         if (e.kind === "blend" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: e.reason, model: e.model, discount: e.discount, at: m.consensus_timestamp });
       } catch {}
     }
-    return reasons;
+    return { reasons, records };
   } catch {
-    return new Map();
+    return { reasons: new Map(), records: new Map() };
   }
 }
 
@@ -155,12 +157,13 @@ export async function fetchRoundsState(account) {
   ]);
   const roundId = Number(status.roundId);
   const ids = Array.from({ length: Math.min(roundId, 8) }, (_, i) => roundId - i);
-  const [rounds, agents, mine, reasons] = await Promise.all([
+  const [rounds, agents, mine, { reasons, records }] = await Promise.all([
     Promise.all(ids.map(readRound)),
     readAgents(roundId, addresses),
     readMine(account, roundId),
-    readReasons(),
+    readTopic(),
   ]);
+  for (const r of rounds) r.hcs = { decision: records.get(`decision:${r.id}`), outcome: records.get(`outcome:${r.id}`) };
   for (const a of agents) a.reason = reasons.get(`${roundId}:${a.address.toLowerCase()}`) || null;
   return {
     roundId,

@@ -6,7 +6,7 @@
   "hedgeToken": "0.0.5449",
   "priceOracle": "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a",
   "dexRouter": "0.0.19264",
-  "topicId": "0.0.11724547",
+  "topicId": "0.0.11745882",
   "blendSec": 120,
   "maxShiftBps": 1500,
   "aggregator": "0x105CF56E5a91F515b340009d9623f914A7E7467c",

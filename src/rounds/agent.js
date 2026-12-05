@@ -5,8 +5,8 @@ const MARGIN_SEC = 8;
 const CLAIM_AT = 2n * 100_000_000n;
 const GAS = { join: 150_000, commit: 200_000, reveal: 150_000, claim: 100_000, start: 2_000_000 };
 
-function saltFor(key, roundId) {
-  return ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["bytes32", "uint256"], [key, roundId]));
+function saltFor(key, contractAddress, roundId) {
+  return ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["bytes32", "address", "uint256"], [key, contractAddress, roundId]));
 }
 
 async function recoverProb(rounds, roundId, address, salt, commitHash) {
@@ -34,7 +34,7 @@ function createAgent({ name, wallet, rounds, bondHbar, forecast, weibarsPerUnit,
     if (now >= Number(status.commitEnd) - MARGIN_SEC) return;
     const result = await forecast(context);
     if (!result) return;
-    const salt = saltFor(wallet.privateKey, status.roundId);
+    const salt = saltFor(wallet.privateKey, rounds.target, status.roundId);
     const hash = await rounds.commitmentOf(status.roundId, address, result.probBps, salt);
     notes.set(status.roundId, result);
     await send(`commit r${status.roundId}`, contract.commit(hash, { value: bond, gasLimit: GAS.commit }));
@@ -42,7 +42,7 @@ function createAgent({ name, wallet, rounds, bondHbar, forecast, weibarsPerUnit,
 
   async function tryReveal(status, now, entry) {
     if (now < Number(status.commitEnd) + 2 || now >= Number(status.revealEnd) - MARGIN_SEC) return;
-    const salt = saltFor(wallet.privateKey, status.roundId);
+    const salt = saltFor(wallet.privateKey, rounds.target, status.roundId);
     const known = notes.get(status.roundId);
     const prob = known ? known.probBps : await recoverProb(rounds, status.roundId, address, salt, entry.commitHash);
     if (prob === null) return log(name, `cannot recover forecast for r${status.roundId}`);

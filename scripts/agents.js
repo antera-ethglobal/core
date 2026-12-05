@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { ethers } = require("ethers");
-const { loadEnv } = require("../src/config/env");
+const { loadEnv, resolveOperator } = require("../src/config/env");
 const { getNetworkConfig } = require("../src/config/networks");
 const { createHederaAuditBus } = require("../src/adapters/hedera/auditBus");
 const forecasters = require("../src/rounds/forecasters");
@@ -9,7 +9,9 @@ const { createLlmClient } = require("../src/rounds/llmClient");
 const { createLlmForecaster } = require("../src/rounds/llmForecaster");
 const { createAggregator } = require("../src/rounds/aggregator");
 const { createPriceHistory } = require("../src/rounds/market");
-const { createAgent, PHASE, GAS } = require("../src/rounds/agent");
+const { createAgent, PHASE } = require("../src/rounds/agent");
+const { createRecorder } = require("../src/rounds/recorder");
+const { createKeeper } = require("../src/rounds/keeper");
 
 loadEnv();
 
@@ -46,6 +48,7 @@ function forecastFor(name, llm) {
 async function main() {
   const net = getNetworkConfig("testnet");
   const deployment = JSON.parse(fs.readFileSync(path.join(ROOT, "deployments", "testnet-rounds.json"), "utf8"));
+  if (!deployment.topicId) throw new Error("no topicId in deployments/testnet-rounds.json: run node scripts/create-topic.js");
   const accounts = JSON.parse(fs.readFileSync(path.join(ROOT, ".accounts.testnet.json"), "utf8"));
   const abi = JSON.parse(fs.readFileSync(path.join(ROOT, "artifacts/contracts/ZoebiusRounds.sol/ZoebiusRounds.json"), "utf8")).abi;
   const provider = new ethers.JsonRpcProvider(net.rpcUrl, net.chainId, { staticNetwork: true });
@@ -89,24 +92,29 @@ async function main() {
       publish: publisher(JUDGE.name, busFor(judgeAcct)),
     }));
   }
+  const arenaBus = busFor(resolveOperator("testnet"));
+  const recorder = createRecorder({
+    rounds,
+    nameOf,
+    publish: (entry) => arenaBus.publish({ ...entry, contract: deployment.roundsContractId }),
+    readRecent: (limit) => arenaBus.readMessages(limit, "desc"),
+    contractId: deployment.roundsContractId,
+    log,
+  });
+  const keeper = createKeeper({ rounds, wallet: new ethers.Wallet(accounts[ROSTER[0].account].key, provider), log });
   log("arena", `${agents.length} agents on ${deployment.roundsAddress}; llm ${llm.available ? llm.model : "off"}; judge ${judgeAcct && client.available ? "on" : "off"}`);
 
   for (;;) {
     try {
       const status = await rounds.status();
       const now = Math.floor(Date.now() / 1000);
-      const phase = Number(status.phase);
-      if (!status.running && phase !== PHASE.Open && phase !== PHASE.Decided) {
-        const starter = agents[0];
-        log(starter.name, "loop is asleep, starting a round");
-        await (await rounds.connect(new ethers.Wallet(accounts[ROSTER[0].account].key, provider)).start({ gasLimit: GAS.start })).wait();
-        continue;
-      }
+      if (await keeper.tick(status, now)) continue;
       const prices = await history();
       const last = status.roundId > 1n ? await rounds.getRound(status.roundId - 1n) : null;
       const context = { prices, horizonMin, lastConsensusBps: last && Number(last.phase) === PHASE.Settled ? Number(last.consensusBps) : 0 };
+      await recorder.tick(status).catch((err) => log("arena", `hcs record failed: ${err.shortMessage || err.message}`));
       for (const agent of agents) {
-        await agent.tick(status, now, context).catch((err) => log(agent.name, `error: ${err.shortMessage || err.message}`));
+        await agent.tick(status, Math.floor(Date.now() / 1000), context).catch((err) => log(agent.name, `error: ${err.shortMessage || err.message}`));
       }
     } catch (err) {
       log("arena", `error: ${err.shortMessage || err.message}`);

@@ -1,6 +1,7 @@
 const {
   Client,
   AccountId,
+  KeyList,
   PrivateKey,
   TopicCreateTransaction,
   TopicMessageSubmitTransaction,
@@ -26,6 +27,17 @@ function formatHashscanTx(explorerUrl, txId) {
     return `${explorerUrl}/transaction/${parts[0]}-${parts[1].replace(".", "-")}`;
   }
   return `${explorerUrl}/transaction/${txId}`;
+}
+
+async function createGuardedTopic(networkConfig, operator, memo, writerKeys) {
+  const writers = new KeyList(writerKeys.map((k) => PrivateKey.fromStringECDSA(k.replace(/^0x/, "")).publicKey), 1);
+  const { sdk } = buildHederaSdkClient(networkConfig, operator);
+  try {
+    const tx = await new TopicCreateTransaction().setTopicMemo(memo).setSubmitKey(writers).execute(sdk);
+    return (await tx.getReceipt(sdk)).topicId.toString();
+  } finally {
+    sdk.close();
+  }
 }
 
 function createHederaAuditBus({ networkConfig, operator, topicId: initialTopicId, fetchImpl = fetch }) {
@@ -73,9 +85,9 @@ function createHederaAuditBus({ networkConfig, operator, topicId: initialTopicId
     }
   }
 
-  async function readMessages(limit = 50) {
+  async function readMessages(limit = 50, order = "asc") {
     if (!activeTopicId) return [];
-    const url = `${networkConfig.mirrorUrl}/topics/${activeTopicId}/messages?limit=${limit}&order=asc`;
+    const url = `${networkConfig.mirrorUrl}/topics/${activeTopicId}/messages?limit=${limit}&order=${order}`;
     const res = await fetchImpl(url);
     if (!res.ok) {
       throw new Error(`Mirror node topic read failed: HTTP ${res.status}`);
@@ -107,6 +119,7 @@ function createHederaAuditBus({ networkConfig, operator, topicId: initialTopicId
 
 module.exports = {
   buildHederaSdkClient,
+  createGuardedTopic,
   formatHashscanTx,
   createHederaAuditBus,
 };
