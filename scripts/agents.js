@@ -12,12 +12,14 @@ const { createPriceHistory } = require("../src/rounds/market");
 const { createAgent, PHASE } = require("../src/rounds/agent");
 const { createRecorder } = require("../src/rounds/recorder");
 const { createKeeper } = require("../src/rounds/keeper");
+const { reputationFor } = require("../src/rounds/identity");
 const { ROSTER, JUDGE } = require("../src/rounds/roster");
 
 loadEnv();
 
 const ROOT = path.join(__dirname, "..");
 const TICK_MS = 15_000;
+const IDENTITIES = path.join(ROOT, "deployments", "testnet-identity.json");
 
 const log = (who, msg) => console.log(`${new Date().toISOString().slice(11, 19)} ${who.padEnd(8)} ${msg}`);
 
@@ -36,6 +38,12 @@ function forecastFor(name, llm) {
       return log("llm", `sitting out: ${err.message}`), null;
     }
   };
+}
+
+function reputationOf(net, deployment, operator, provider) {
+  if (!fs.existsSync(IDENTITIES)) return { onOutcome: async () => {} };
+  const agentIds = JSON.parse(fs.readFileSync(IDENTITIES, "utf8")).agents;
+  return reputationFor({ net, deployment, wallet: new ethers.Wallet(operator.key, provider), agentIds, log });
 }
 
 async function main() {
@@ -85,11 +93,15 @@ async function main() {
       publish: publisher(JUDGE.name, busFor(judgeAcct)),
     }));
   }
-  const arenaBus = busFor(resolveOperator("testnet"));
+  const operator = resolveOperator("testnet");
+  const arenaBus = busFor(operator);
+  const stamped = (entry) => ({ ...entry, contract: deployment.roundsContractId });
+  const reputation = reputationOf(net, deployment, operator, provider);
   const recorder = createRecorder({
     rounds,
     nameOf,
-    publish: (entry) => arenaBus.publish({ ...entry, contract: deployment.roundsContractId }),
+    publish: (entry) => arenaBus.publish(stamped(entry)),
+    onOutcome: (entry, receipt) => reputation.onOutcome(stamped(entry), receipt),
     readRecent: (limit) => arenaBus.readMessages(limit, "desc"),
     contractId: deployment.roundsContractId,
     log,

@@ -54,7 +54,7 @@ function due(round) {
   return { decided, closed };
 }
 
-function createRecorder({ rounds, nameOf, publish, readRecent, contractId, log }) {
+function createRecorder({ rounds, nameOf, publish, readRecent, contractId, log, onOutcome = async () => {} }) {
   const done = new Set();
   let seeded = false;
 
@@ -69,9 +69,10 @@ function createRecorder({ rounds, nameOf, publish, readRecent, contractId, log }
   async function record(entry) {
     const key = keyOf(entry.kind, entry.round);
     if (done.has(key)) return;
-    await publish(entry);
+    const receipt = await publish(entry);
     done.add(key);
     log("arena", `hcs ${entry.kind} r${entry.round}`);
+    if (entry.kind === "outcome") await onOutcome(entry, receipt);
   }
 
   async function tick(status) {

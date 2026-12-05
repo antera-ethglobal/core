@@ -1,0 +1,13 @@
+{
+  "agents": {
+    "trend": 375,
+    "meanrev": 376,
+    "vol": 377,
+    "echo": 378,
+    "llm": 379,
+    "judge": 380
+  },
+  "identityRegistry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+  "reputationRegistry": "0x8004B663056A597Dffe9eCcC1965A193B7388713",
+  "backfilledThrough": 11
+}
