@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "./Providers";
-import { TxButton, fmt } from "./ui";
+import { TxButton, VerifyBadge, fmt } from "./ui";
 import { LiveClock, LiveField, LivePrice, LiveScores } from "./RoundViz";
 import { RepBar } from "./viz/RepBar";
 import { Ticker } from "./viz/Ticker";
 import { PnlBars } from "./viz/PnlBars";
 import { VaultBar } from "./viz/VaultBar";
+import { ensLink, explainChecks } from "../lib/ens";
 import { PHASES, ROUNDS, commitmentOf, encode, fetchRoundsState, hcsRecord, link, recoverProb, saltOf, scoreboard, secretMessage } from "../lib/rounds";
 
 const STAGES = [
@@ -271,10 +272,23 @@ function AgentsTable({ s }) {
       {s.agents.map((a) => (
         <div key={a.address} className="board-row trio">
           <span>
-            <a className="proof-link" href={link("account", a.address)} target="_blank" rel="noreferrer">{a.name}</a>
-            {ROUNDS.identities[a.name] ? (
-              <a className="mono" style={{ display: "block" }} href={link("contract", ROUNDS.reputationRegistryId)} target="_blank" rel="noreferrer">ERC-8004 #{ROUNDS.identities[a.name]} ↗</a>
-            ) : null}
+            {a.ens ? (
+              <>
+                <a className="proof-link" href={ensLink(a.ens.name)} target="_blank" rel="noreferrer">{a.ens.name}</a>
+                <span className="mono" style={{ display: "block" }}>
+                  <VerifyBadge ok={a.ens.verified} label={a.ens.verified ? "verified" : "not verified"} tip={explainChecks(a.ens)} />
+                  {a.ens.agentId ? (
+                    <> · <a href={link("contract", ROUNDS.reputationRegistryId)} target="_blank" rel="noreferrer">ERC-8004 #{a.ens.agentId} ↗</a></>
+                  ) : null}
+                  {" · "}<a href={link("account", a.address)} target="_blank" rel="noreferrer">account ↗</a>
+                </span>
+              </>
+            ) : (
+              <>
+                <a className="proof-link" href={link("account", a.address)} target="_blank" rel="noreferrer">{a.name}</a>
+                <span className="mono" style={{ display: "block" }}>no ENS name</span>
+              </>
+            )}
           </span>
           <RepBar rep={a.reputation} />
           <span className="mono">

@@ -1,4 +1,5 @@
 import { brier } from "./rules";
+import { fetchFleet } from "./ens";
 import { createPublicClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi } from "viem";
 
 const TINY = 1e8;
@@ -15,15 +16,6 @@ export const ROUNDS = {
   decisionFeedId: "0.0.11748695",
   identityRegistryId: "0.0.7919997",
   reputationRegistryId: "0.0.7919998",
-  identities: { trend: 375, meanrev: 376, vol: 377, echo: 378, llm: 379, judge: 380 },
-  names: {
-    "0x99fa24b8743f19727d0da62c86e314242cce61f6": "trend",
-    "0xc7926560810538ac589cdba90d67f166aba473ba": "meanrev",
-    "0x1804751aa1a3b645336d5ae290a8baa1fca9920e": "vol",
-    "0xf28b572e213b96d34acde270e5f40b80a49a30f1": "echo",
-    "0x4cdd8b98cd205cf241a2a87e5edefe690867cc6a": "llm",
-    "0x105cf56e5a91f515b340009d9623f914a7e7467c": "judge",
-  },
 };
 
 export const PHASES = ["Not started", "Open", "Decided", "Settled", "Voided"];
@@ -59,7 +51,7 @@ const client = createPublicClient({ transport: http(ROUNDS.rpcUrl) });
 const read = (functionName, args = []) => client.readContract({ address: ROUNDS.address, abi: ABI, functionName, args });
 
 export const hbar = (tiny) => Number(tiny) / TINY;
-export const nameOf = (addr) => ROUNDS.names[addr.toLowerCase()] || `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+const shortOf = (addr) => `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 export const link = (kind, id) => `${ROUNDS.explorer}/${kind}/${id}`;
 export const hcsRecord = (sequence) => `${ROUNDS.mirrorUrl}/topics/${ROUNDS.topicId}/messages/${sequence}`;
 export const encode = (functionName, args = []) => encodeFunctionData({ abi: ABI, functionName, args });
@@ -146,13 +138,16 @@ async function readTopic() {
   }
 }
 
-async function readAgents(roundId, addresses) {
+async function readAgents(roundId, addresses, fleet) {
+  const named = new Map(fleet.filter((f) => f.address).map((f) => [f.address.toLowerCase(), f]));
   return Promise.all(
     addresses.map(async (address) => {
       const [info, entry] = await Promise.all([read("agents", [address]), roundId ? read("entryOf", [BigInt(roundId), address]) : null]);
+      const ens = named.get(address.toLowerCase()) || null;
       return {
         address,
-        name: nameOf(address),
+        name: ens?.label || shortOf(address),
+        ens,
         reputation: Number(info[1]) / 10_000,
         bond: entry ? hbar(entry.bond) : 0,
         sealed: Boolean(entry && entry.bond > 0n),
@@ -184,19 +179,20 @@ async function readMine(account, roundId) {
 }
 
 export async function fetchRoundsState(account) {
-  const [status, config, addresses, spare, feed, blendSec] = await Promise.all([
+  const [status, config, addresses, spare, feed, blendSec, fleet] = await Promise.all([
     read("status"),
     read("config"),
     read("agentAddresses"),
     read("spareBalance"),
     client.readContract({ address: ROUNDS.feed, abi: FEED_ABI, functionName: "latestRoundData" }),
     read("blendSec"),
+    fetchFleet(),
   ]);
   const roundId = Number(status.roundId);
   const ids = Array.from({ length: Math.min(roundId, 8) }, (_, i) => roundId - i);
   const [rounds, agents, mine, { reasons, records, count }] = await Promise.all([
     Promise.all(ids.map(readRound)),
-    readAgents(roundId, addresses),
+    readAgents(roundId, addresses, fleet),
     readMine(account, roundId),
     readTopic(),
   ]);
