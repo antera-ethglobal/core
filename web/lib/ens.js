@@ -64,6 +64,19 @@ export function parseContext(text) {
   }
 }
 
+const labelIn = (name) => (typeof name === "string" && name.endsWith(`.${ENS.parent}`) ? name.slice(0, -ENS.parent.length - 1) : null);
+
+export function lineageOf(context) {
+  const params = context?.params && typeof context.params === "object" ? Object.entries(context.params).filter(([, value]) => typeof value === "number") : [];
+  return {
+    strategy: typeof context?.strategy === "string" ? context.strategy : null,
+    params: params.length ? Object.fromEntries(params) : null,
+    generation: Number.isInteger(context?.generation) ? context.generation : null,
+    parent: labelIn(context?.parent),
+    replaces: labelIn(context?.replaces),
+  };
+}
+
 export function parseRegistration(key) {
   const match = /^agent-registration\[(0x[0-9a-fA-F]+)\]\[([^[\]]+)\]$/.exec(key || "");
   return match ? { registry: match[1].toLowerCase(), agentId: match[2] } : null;
@@ -146,6 +159,7 @@ async function readAgent(label) {
     consentExpiresAt: consent?.expiresAt ?? null,
     endpoint: endpoint || null,
     paysInHbar: payment === "0x0001000002012800",
+    ...lineageOf(context),
     checks,
     verified: checks.linked && checks.owned && checks.consented !== false,
   };

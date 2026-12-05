@@ -34,6 +34,13 @@ function useFleet() {
   return state;
 }
 
+const nameOf = (label) => `${label}.${ENS.parent}`;
+const paramsText = (params) => Object.entries(params).map(([key, value]) => `${key} ${value}`).join(" · ");
+
+function NameLink({ label }) {
+  return <Link className="proof-link" href={`/fleet/?name=${label}`}>{nameOf(label)}</Link>;
+}
+
 function Badge({ agent }) {
   return <VerifyBadge ok={agent.verified} label={agent.verified ? "verified" : "not verified"} tip={explainChecks(agent)} />;
 }
@@ -66,6 +73,7 @@ function FleetList({ fleet, playing }) {
                 <span>
                   <Link className="proof-link" href={`/fleet/?name=${agent.label}`}>{agent.name}</Link>
                   <span className="mono" style={{ display: "block" }}><Badge agent={agent} />{agent.status ? ` · ${agent.status}` : ""}</span>
+                  {agent.parent ? <span className="mono" style={{ display: "block" }}>gen {agent.generation || 2} · from {nameOf(agent.parent)}</span> : null}
                 </span>
                 {seat ? <RepBar rep={seat.reputation} /> : <span className="mono">not in the rounds yet</span>}
                 <span className="mono">{agent.description}</span>
@@ -78,7 +86,8 @@ function FleetList({ fleet, playing }) {
   );
 }
 
-function AgentView({ agent, seat }) {
+function AgentView({ agent, seat, fleet }) {
+  const heir = fleet.find((other) => other.replaces === agent.label);
   return (
     <>
       <section className="col-wide page-first fade-up">
@@ -115,6 +124,11 @@ function AgentView({ agent, seat }) {
               <Row label="Plays">{agent.plays ? <a href={link("contract", contractOf(agent.plays))} target="_blank" rel="noreferrer">{agent.plays} ↗</a> : "not set"}</Row>
               <Row label="Bond">{agent.bondHbar === null ? "not set" : `${agent.bondHbar} HBAR`}</Row>
               <Row label="Status">{agent.status || "not set"}</Row>
+              {agent.strategy ? <Row label="Strategy">{agent.strategy}{agent.generation ? `, generation ${agent.generation}` : ""}</Row> : null}
+              {agent.params ? <Row label="Parameters">{paramsText(agent.params)}</Row> : null}
+              {agent.parent ? <Row label="Regrown from"><NameLink label={agent.parent} /></Row> : null}
+              {agent.replaces ? <Row label="Replaces"><NameLink label={agent.replaces} /></Row> : null}
+              {heir ? <Row label="Replaced by"><NameLink label={heir.label} /></Row> : null}
               <Row label="Paid in">{agent.paysInHbar ? "HBAR on Hedera testnet" : "not set"}</Row>
               <Row label="Consent">{agent.consentExpiresAt ? `signed by the account, valid until ${day(agent.consentExpiresAt)}` : "not signed"}</Row>
               <Row label="Reach it at">{agent.endpoint ? <a href={agent.endpoint} target="_blank" rel="noreferrer">{agent.endpoint} ↗</a> : "not set"}</Row>
@@ -140,5 +154,5 @@ export function FleetApp() {
       </section>
     );
   }
-  return <AgentView agent={agent} seat={agent.address && playing.get(agent.address.toLowerCase())} />;
+  return <AgentView agent={agent} fleet={fleet} seat={agent.address && playing.get(agent.address.toLowerCase())} />;
 }
