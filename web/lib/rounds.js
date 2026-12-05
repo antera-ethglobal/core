@@ -122,7 +122,7 @@ const CUT_AT = { forecast: 200, blend: 160 };
 const textOf = (base64) => new TextDecoder().decode(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
 
 export function wholeWords(text, cap) {
-  if (!text || text.length < cap || /[.!?…]$/.test(text)) return text;
+  if (!text || text.length !== cap || /[.!?…]$/.test(text)) return text;
   return `${text.slice(0, text.lastIndexOf(" "))}…`;
 }
 
