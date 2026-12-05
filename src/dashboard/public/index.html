@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zoebius — First-Loss Agentic DeFi Control Tower</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">HEDERA 0x16b + SAUCERSWAP + HCS-14 + ERC-8004 + ENSv2 + x402</div>
+      <h1>Zoebius <span>First-Loss Prime Brokerage for DeFi Agents</span></h1>
+    </div>
+    <div class="actions">
+      <button id="btnAdverse" class="btn danger">1. Run Adverse Shock (Slash &amp; Prune)</button>
+      <button id="btnProfitable" class="btn primary">2. Run Disciplined Alpha (10x Leverage Win)</button>
+      <button id="btnBuyAlpha" class="btn neutral">3. Sell Alpha via x402</button>
+    </div>
+  </header>
+
+  <section class="metrics">
+    <div class="card metric">
+      <div class="label">Vault Principal (Protected)</div>
+      <div id="metricPrincipal" class="value">-- HBAR</div>
+      <div class="sub ok">100% First-Loss Bond Shield Active</div>
+    </div>
+    <div class="card metric">
+      <div class="label">Losses Absorbed by Agent Bonds</div>
+      <div id="metricProtected" class="value">-- HBAR</div>
+      <div class="sub">Slashed from wrong agents into vault</div>
+    </div>
+    <div class="card metric">
+      <div class="label">Realized Vault Net Yield</div>
+      <div id="metricProfit" class="value">-- HBAR</div>
+      <div class="sub">80% LP share / 20% Agent carry</div>
+    </div>
+    <div class="card metric">
+      <div class="label">x402 Agent P&amp;L Books</div>
+      <div id="metricX402" class="value">-- HBAR</div>
+      <div id="metricX402Sub" class="sub">Rev: 0 / Exp: 0</div>
+    </div>
+  </section>
+
+  <main class="grid">
+    <section class="card">
+      <div class="section-head">
+        <h2>Darwinian Agent Fleet (ERC-8004 + ENSv2)</h2>
+        <span id="mandateBadge" class="pill">Mandate Sealed</span>
+      </div>
+      <div id="fleetList" class="stack"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Underwritten DeFi Positions &amp; 0x16b Settlement</h2>
+        <span id="marketBadge" class="pill">HBAR/SAUCE</span>
+      </div>
+      <div id="testnetBanner" class="testnet-box hidden"></div>
+      <div id="roundsList" class="stack"></div>
+    </section>
+
+    <section class="card full-span">
+      <div class="section-head">
+        <h2>HCS Consensus Audit Trail &amp; Signed Theses</h2>
+        <span id="streamStatus" class="pill ok">Live Stream</span>
+      </div>
+      <div id="auditList" class="audit-table"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
