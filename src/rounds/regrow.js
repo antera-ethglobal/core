@@ -5,7 +5,7 @@ const { AccountCreateTransaction, Hbar, PrivateKey } = require("@hiero-ledger/sd
 const { buildHederaSdkClient, createHederaAuditBus } = require("../adapters/hedera/auditBus");
 const { strategyOf } = require("./strategies");
 const { IDENTITY_REGISTRY, cardOf, registerAgent } = require("./identity");
-const { createNames, sepoliaProvider, sepoliaWallet, statusOf, agentContext, signConsent, CONTEXT_KEY, HEDERA_TESTNET_COIN_TYPE } = require("./names");
+const { agentPage, createNames, sepoliaProvider, sepoliaWallet, statusOf, agentContext, signConsent, CONTEXT_KEY, HEDERA_TESTNET_COIN_TYPE } = require("./names");
 
 const FEES_HBAR = { create: 1.1, register: 2.7, join: 0.2, round: 0.45, record: 0.02 };
 const ROUNDS_FUNDED = 3;
@@ -128,7 +128,7 @@ const STEPS = [
   { key: "record", text: "write the evolve record to HCS" },
 ];
 
-function createRegrow({ log, store, chain, names, parent, contractId, registry7930, cardFor, facts, defaults = {}, newKey = () => ethers.Wallet.createRandom().privateKey, now = () => Math.floor(Date.now() / 1000) }) {
+function createRegrow({ log, store, chain, names, parent, contractId, registry7930, cardFor, facts, defaults = {}, endpointFor = () => undefined, newKey = () => ethers.Wallet.createRandom().privateKey, now = () => Math.floor(Date.now() / 1000) }) {
   const nameOf = (label) => `${label}.${parent}`;
   const entries = () => store.journal.read().regrown || {};
   const keyOf = (child) => store.accounts.read()[child].key;
@@ -203,7 +203,7 @@ function createRegrow({ log, store, chain, names, parent, contractId, registry79
       generation: entry.generation,
       replaces: nameOf(entry.replaced),
     });
-    const result = await names.ensureAgent({ label: entry.child, address: entry.address, agentId: entry.agentId, context, consent: await consentFor(entry, ensName) });
+    const result = await names.ensureAgent({ label: entry.child, address: entry.address, agentId: entry.agentId, context, consent: await consentFor(entry, ensName), endpoint: endpointFor(entry.child) });
     const ens = store.ens.read();
     store.ens.write({ ...ens, agents: { ...(ens.agents || {}), [entry.child]: { name: result.name, agentId: entry.agentId, address: entry.address } } });
     log(entry.child, `${result.name} is live, regrown from ${nameOf(entry.parent)}`);
@@ -350,6 +350,7 @@ function regrowFor({ root, net, operator, provider, rounds, deployment, roster, 
     cardFor: ({ label, text, address, ensName }) => cardOf({ name: label, text, address, links: linksOf(net, deployment), ensName }),
     facts: (labels) => fleetFacts({ names, parent: ens.parent, rounds, pruneBelow: BigInt(deployment.config.pruneBelow), roster, labels }),
     defaults: { bondHbar: amountFrom(env.REGROW_BOND_HBAR) ?? Number(deployment.config.minBond) / 1e8, fundHbar: amountFrom(env.REGROW_FUND_HBAR) },
+    endpointFor: (label) => agentPage(env.SITE_URL, label),
   });
 }
 

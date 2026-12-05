@@ -56,6 +56,11 @@ const CONSENT_TYPES = {
 const registrationKey = (registry7930, agentId) => `agent-registration[${registry7930}][${agentId}]`;
 const dnsName = (name) => ethers.dnsEncode(name, 255);
 
+function agentPage(siteUrl, label) {
+  const site = (siteUrl || "").replace(/\/+$/, "");
+  return site ? `${site}/fleet/?name=${label}` : undefined;
+}
+
 const statusOf = ({ joined, reputation }, pruneBelow) => (joined && reputation < pruneBelow ? "pruned" : "active");
 
 function agentContext({ label, text, contractId, bondHbar, registry7930, agentId, status = "active", strategy, params, parent, generation, replaces }) {
@@ -246,6 +251,7 @@ module.exports = {
   agentContext,
   statusOf,
   withStatus,
+  agentPage,
   signConsent,
   consentSigner,
   consentRecords,

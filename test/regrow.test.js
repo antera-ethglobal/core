@@ -79,6 +79,7 @@ function world({ failAt, fleet = FLEET } = {}) {
     cardFor: ({ label, ensName }) => `card:${label}:${ensName}`,
     facts: async () => fleet,
     defaults: { bondHbar: 1 },
+    endpointFor: (label) => `https://site.example/fleet/?name=${label}`,
     newKey: () => step("newKey", KEY),
     now: () => 1_796_500_000,
   });
@@ -217,6 +218,7 @@ describe("regrowing the fleet", () => {
     const result = await regrow.run();
     assert.equal(result.done, true);
     assert.deepEqual(calls, ["newKey", "createAccount", "register", "ensureAgent", "publish"]);
+    assert.equal(ensured[0].endpoint, "https://site.example/fleet/?name=basis-g2");
     assert.deepEqual(store.accounts.read()["basis-g2"], { id: "0.0.9007", key: KEY, evmAddress: ADDRESS.toLowerCase() });
     assert.deepEqual(store.identity.read(), { agents: { trend: 375, "basis-g2": 409 }, identityRegistry: "0x8004" });
     assert.deepEqual(store.ens.read().agents["basis-g2"], { name: "basis-g2.antera.eth", agentId: 409, address: ADDRESS });
