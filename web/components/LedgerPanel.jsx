@@ -121,9 +121,11 @@ export function LedgerPanel({
                         bond
                       </span>
                     </div>
-                    <div style={{ fontSize: "12.5px", color: "var(--ink-3)", marginTop: "2px" }}>
-                      {r.rationale}
-                    </div>
+                    {r.rationale ? (
+                      <div style={{ fontSize: "12.5px", color: "var(--ink-3)", marginTop: "2px" }}>
+                        {r.rationale}
+                      </div>
+                    ) : null}
                     <div
                       className="mono"
                       style={{

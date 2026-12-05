@@ -5,8 +5,19 @@ import { BondBar } from "../../components/BondBar";
 import { StageStrip } from "../../components/StageStrip";
 import { RoundList } from "../../components/RoundList";
 import { useLive, useWallet } from "../../components/Providers";
-import { Empty, Section, Stat, TxButton, fmt } from "../../components/ui";
+import { Empty, Section, Stat, Tip, TxButton, VerifyBadge, fmt } from "../../components/ui";
 import { TIERS, encode, explorer, short } from "../../lib/chain";
+
+const PRICE_TIPS = {
+  "hedera-mirror": "Hedera's network exchange rate from Mirror Node. It changes once an hour, so it is for display only. Build with NEXT_PUBLIC_PRICE_SOURCE=chainlink to read the Chainlink feed instead.",
+  chainlink: "Chainlink HBAR/USD feed on Hedera Testnet. On testnet it updates every 1.5 to 25 minutes.",
+};
+
+function priceLabel(snap) {
+  if (!snap.hbarUsd) return "No price source answered";
+  const at = snap.priceUpdatedAtSec ? ` · since ${new Date(snap.priceUpdatedAtSec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}` : "";
+  return `Price $${snap.hbarUsd.toFixed(4)} via ${snap.priceSource}${at}`;
+}
 
 function ActiveRound({ snap, nowSec }) {
   const r = snap.rounds.find((x) => x.id === snap.activeRoundId);
@@ -48,17 +59,29 @@ function Rules({ extras }) {
   if (!extras) return <Empty>Reading the rules from the contract…</Empty>;
   const m = extras.mandate;
   const rows = [
-    ["Agent bond", `${m.minBondRatioBps / 100}% of the capital it asks for`],
+    [
+      <>
+        Agent bond
+        <Tip text="Collateral the agent locks in the opening tx. Any drawdown eats this bond before touching depositors." />
+      </>,
+      `${m.minBondRatioBps / 100}% of the capital it asks for`,
+    ],
     ["Agent's share of profit", `${m.agentProfitShareBps / 100}%`],
     ["Max price slippage", `${m.maxSlippageBps / 100}%`],
     ["Cut off below score", `${extras.prunedBelow}`],
-    ["Gas kept for closing", `${fmt(m.gasReserveHbar, 2)} HBAR`],
+    [
+      <>
+        Gas kept for closing
+        <Tip text="Reserve held inside the vault so Hedera 0x16b can fire settlement even if all off-chain machines are switched off." />
+      </>,
+      `${fmt(m.gasReserveHbar, 2)} HBAR`,
+    ],
   ];
   return (
     <div className="card">
       <dl className="kv">
-        {rows.map(([k, v]) => (
-          <div key={k}>
+        {rows.map(([k, v], idx) => (
+          <div key={idx}>
             <dt>{k}</dt>
             <dd className="ink">{v}</dd>
           </div>
@@ -167,6 +190,20 @@ export default function VaultPage() {
               <Stat label="Losses paid by bonds" value={fmt(snap.totalProtectedLossesHbar, 4)} unit="HBAR" note="never touched the vault" />
               <Stat label="Lost by the vault" value={fmt(snap.vaultLostHbar, 4)} unit="HBAR" note="only when a loss beats the bond" tone={snap.vaultLostHbar > 0 ? "loss" : undefined} />
               <Stat label="Net profit to vault" value={fmt(snap.totalNetProfitHbar, 4)} unit="HBAR" note="after the agents' share" />
+            </div>
+
+            <div className="verify-strip">
+              <VerifyBadge label="Read straight from Mirror Node and RPC" />
+              <VerifyBadge
+                ok={Boolean(snap.hbarUsd)}
+                label={priceLabel(snap)}
+                tip={PRICE_TIPS[snap.priceSource] || "No price source answered."}
+              />
+              <VerifyBadge
+                ok={snap.rounds.some((r) => r.executedByNetwork)}
+                label="Closed by Hedera's scheduler (0x16b)"
+                tip="Checked on Mirror Node: the schedule has an execution time and the vault itself paid for it. No keeper of ours sent the closing transaction."
+              />
             </div>
           </Section>
 

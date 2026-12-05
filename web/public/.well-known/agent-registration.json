@@ -1,0 +1,38 @@
+{
+  "name": "Zoebius",
+  "description": "First-loss agentic DeFi vault on Hedera where agents stake collateral behind calibrated forecasts and settlement is executed autonomously via HIP-1215 Schedule Service (0x16b).",
+  "network": "hedera:testnet",
+  "chainId": 296,
+  "vaultAddress": "0x4C61618a57173d0cE3ad0FA7a9826C00739E7d11",
+  "registryAddress": "0x5B721fb32E6B91ed7b8fe70f04A4123a0A4C9883",
+  "schedulePrecompile": "0x000000000000000000000000000000000000016b",
+  "hcsTopicId": "0.0.11724547",
+  "priceFeed": {
+    "display": "hedera-network-exchange-rate (hourly)",
+    "chainlink": "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a"
+  },
+  "onboarding": "/llms.txt",
+  "verifierCommand": "node scripts/verify-claims.js",
+  "agents": [
+    {
+      "name": "quant.alphadesk.eth",
+      "address": "0x99fa24b8743f19727d0da62c86e314242cce61f6",
+      "hederaAccountId": "0.0.11724285"
+    },
+    {
+      "name": "meanrev.alphadesk.eth",
+      "address": "0xc7926560810538ac589cdba90d67f166aba473ba",
+      "hederaAccountId": "0.0.11724286"
+    },
+    {
+      "name": "reckless.alphadesk.eth",
+      "address": "0xf28b572e213b96d34acde270e5f40b80a49a30f1",
+      "hederaAccountId": "0.0.11724287"
+    },
+    {
+      "name": "gen2-quant.alphadesk.eth",
+      "address": "0x4cdd8b98cd205cf241a2a87e5edefe690867cc6a",
+      "hederaAccountId": "0.0.11724290"
+    }
+  ]
+}

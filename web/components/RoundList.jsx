@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { explorer, short } from "../lib/chain";
+import { LIVE_COORDINATES } from "../lib/hederaDirect";
 import { Empty, fmt } from "./ui";
 
 function outcome(r) {
@@ -18,6 +19,10 @@ export function RoundList({ rounds, showAgent = true }) {
       {rounds.map((r) => {
         const o = outcome(r);
         const vaultLoss = r.vaultImpact < -1e-9 ? Math.abs(r.vaultImpact) : 0;
+        const hasSchedule = r.scheduleAddress && !/^0x0+$/.test(r.scheduleAddress);
+        const hcsUrl = r.hcsConsensusTimestamp
+          ? explorer("transaction", r.hcsConsensusTimestamp)
+          : explorer("topic", LIVE_COORDINATES.topicId);
         return (
           <div key={r.id} className="round-row">
             <span className={`status-tag ${o.cls}`}>{o.tag}</span>
@@ -32,6 +37,12 @@ export function RoundList({ rounds, showAgent = true }) {
                 {showAgent ? " · " : ""}
                 {fmt(r.capitalAllocated)} HBAR backed by a {fmt(r.bondLocked)} HBAR bond · {Math.round(r.confidenceBps / 100)}% sure
               </div>
+              {r.rationale ? (
+                <div className="rationale-line">
+                  {r.rationale}
+                  {r.modelSource ? <span className="mono"> · model: {r.modelSource}</span> : null}
+                </div>
+              ) : null}
               <div className="mono">
                 {r.settled ? (
                   <>
@@ -50,12 +61,16 @@ export function RoundList({ rounds, showAgent = true }) {
                   open tx ↗
                 </a>
               ) : null}
-              {r.scheduleAddress && !/^0x0+$/.test(r.scheduleAddress) ? (
+              {hasSchedule ? (
                 <a className="proof-link" href={explorer("address", r.scheduleAddress)} target="_blank" rel="noreferrer">
-                  0x16b {short(r.scheduleAddress, 4, 4)} ↗
+                  {r.executedByNetwork ? "✓ " : ""}0x16b {short(r.scheduleAddress, 4, 4)} ↗
                 </a>
               ) : null}
-              {r.hcsSequence ? <span className="mono">HCS #{r.hcsSequence}</span> : null}
+              {r.hcsSequence ? (
+                <a className="proof-link" href={hcsUrl} target="_blank" rel="noreferrer">
+                  HCS #{r.hcsSequence} ↗
+                </a>
+              ) : null}
             </div>
           </div>
         );

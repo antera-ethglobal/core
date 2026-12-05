@@ -1,12 +1,18 @@
+import { resolveHbarUsd } from "./ports/priceFeed";
+import { fetchContractEntityId, fetchScheduleExecution } from "./ports/scheduleProof";
+
 export const LIVE_COORDINATES = {
   network: "Hedera Testnet",
   chainId: 296,
   rpcUrl: "https://testnet.hashio.io/api",
   mirrorBaseUrl: "https://testnet.mirrornode.hedera.com/api/v1",
   explorerBaseUrl: "https://hashscan.io/testnet",
+  githubUrl: "https://github.com/cinaxriver/zoebius",
+  erc8004CardPath: "/.well-known/agent-registration.json",
   vaultAddress: "0x4C61618a57173d0cE3ad0FA7a9826C00739E7d11",
   registryAddress: "0x5B721fb32E6B91ed7b8fe70f04A4123a0A4C9883",
   chainlinkHbarUsd: "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a",
+  priceSource: process.env.NEXT_PUBLIC_PRICE_SOURCE === "chainlink" ? "chainlink" : "mirror",
   schedulePrecompile: "0x000000000000000000000000000000000000016b",
   topicId: "0.0.11724547",
   commitTag: "v2 · 68db120",
@@ -272,10 +278,26 @@ function extractLabelFromAgent(agent, hcsMessages) {
   return `${agent.address.slice(0, 6)}…${agent.address.slice(-4)}`;
 }
 
+function hasScheduleAddress(address) {
+  return Boolean(address) && !/^0x0+$/.test(address);
+}
+
+async function attachScheduleProofs(rounds) {
+  const candidates = rounds.filter((r) => r.settled && hasScheduleAddress(r.scheduleAddress));
+  if (!candidates.length) return rounds.map((r) => ({ ...r, executedByNetwork: false }));
+  const base = LIVE_COORDINATES.mirrorBaseUrl;
+  const vaultId = await fetchContractEntityId(base, LIVE_COORDINATES.vaultAddress).catch(() => null);
+  const proofs = await Promise.all(
+    candidates.map((r) => fetchScheduleExecution(base, r.scheduleAddress, vaultId).catch(() => null)),
+  );
+  const byId = new Map(candidates.map((r, i) => [r.id, proofs[i]]));
+  return rounds.map((r) => ({ ...r, executedByNetwork: Boolean(byId.get(r.id)?.executedByNetwork) }));
+}
+
 export async function fetchLiveChainSnapshot() {
   const started = performance.now();
 
-  const [headResults, hcsMessages] = await Promise.all([
+  const [headResults, hcsMessages, priceQuote] = await Promise.all([
     rpcBatchCall([
       { to: LIVE_COORDINATES.vaultAddress, data: SELECTORS.vaultPrincipal },
       { to: LIVE_COORDINATES.vaultAddress, data: SELECTORS.totalProtectedLosses },
@@ -283,9 +305,14 @@ export async function fetchLiveChainSnapshot() {
       { to: LIVE_COORDINATES.vaultAddress, data: SELECTORS.roundCount },
       { to: LIVE_COORDINATES.vaultAddress, data: SELECTORS.activeRoundId },
       { to: LIVE_COORDINATES.registryAddress, data: SELECTORS.getAllAgents },
-      { to: LIVE_COORDINATES.chainlinkHbarUsd, data: SELECTORS.latestRoundData },
     ]),
     fetchMirrorAuditMessages(30),
+    resolveHbarUsd({
+      rpcUrl: LIVE_COORDINATES.rpcUrl,
+      mirrorBaseUrl: LIVE_COORDINATES.mirrorBaseUrl,
+      chainlinkAddress: LIVE_COORDINATES.chainlinkHbarUsd,
+      prefer: LIVE_COORDINATES.priceSource,
+    }),
   ]);
 
   const vaultPrincipalHbar = Number(wordToBigInt(readWord(headResults[0], 0))) / TINYBARS_PER_HBAR;
@@ -296,8 +323,9 @@ export async function fetchLiveChainSnapshot() {
   const activeRoundId = wordToNumber(readWord(headResults[4], 0));
   const agentAddresses = decodeAddressArray(headResults[5]);
 
-  const clAnswer = Number(wordToBigInt(readWord(headResults[6], 1)));
-  const hbarUsd = clAnswer > 0 ? clAnswer / 1e8 : null;
+  const hbarUsd = priceQuote.hbarUsd;
+  const priceSource = priceQuote.source;
+  const priceUpdatedAtSec = priceQuote.updatedAtSec;
 
   const detailCalls = [];
   for (const addr of agentAddresses) {
@@ -361,16 +389,19 @@ export async function fetchLiveChainSnapshot() {
     rounds.push({
       ...round,
       agentName: matchingAgent?.ensName || `${round.agent.slice(0, 6)}…${round.agent.slice(-4)}`,
-      rationale:
-        hcsThesis?.payload?.rationale ||
-        "On-chain underwritten position with autonomous 0x16b settlement",
+      rationale: hcsThesis?.payload?.rationale || null,
       hcsSequence: hcsSettle?.sequence || hcsThesis?.sequence || null,
+      hcsConsensusTimestamp:
+        hcsSettle?.consensusTimestamp || hcsThesis?.consensusTimestamp || null,
+      modelSource: hcsThesis?.payload?.modelSource || null,
       newScore: hcsSettle?.payload?.newScore ?? matchingAgent?.score ?? null,
       wasPruned: Boolean(hcsSettle?.payload?.pruned),
       openTxHash:
         rId === 1 ? LIVE_COORDINATES.verifiedDeployment.roundOneOpenTxHash : null,
     });
   }
+
+  const provenRounds = await attachScheduleProofs(rounds);
 
   const x402Entries = hcsMessages
     .filter((m) => m.payload?.type === "X402_SETTLEMENT")
@@ -398,8 +429,10 @@ export async function fetchLiveChainSnapshot() {
     roundCount,
     activeRoundId,
     hbarUsd,
+    priceSource,
+    priceUpdatedAtSec,
     agents,
-    rounds,
+    rounds: provenRounds,
     hcsMessages,
     x402Entries,
   };
