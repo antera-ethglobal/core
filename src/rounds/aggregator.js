@@ -2,7 +2,7 @@ const { ethers } = require("ethers");
 const { clampBps } = require("./forecasters");
 const { PHASE, GAS } = require("./agent");
 const { marketLines } = require("./marketText");
-const { isJudgeTime } = require("./judgeWindow");
+const { isJudgeTime, canStillSend } = require("./judgeWindow");
 
 const PROMPT_VERSION = "blend-v2";
 const RECORD_DEPTH = 5;
@@ -11,35 +11,38 @@ const BLEND_GAS = 400_000;
 
 const brierOf = (probBps, up) => 1 - ((up ? 10_000 - probBps : probBps) / 10_000) ** 2;
 
-async function recordOf(rounds, roundId, address) {
-  const past = [];
-  for (let r = roundId - 1n; r >= 1n && r >= roundId - BigInt(RECORD_DEPTH); r--) {
-    const round = await rounds.getRound(r);
-    if (Number(round.phase) !== PHASE.Settled) continue;
-    const entry = await rounds.entryOf(r, address);
-    if (entry.revealed) past.push(brierOf(Number(entry.probBps), round.up));
-  }
-  const avg = past.length ? past.reduce((a, b) => a + b, 0) / past.length : null;
-  return { pastRounds: past.length, pastBrier: avg === null ? null : Number(avg.toFixed(3)) };
+async function settledBefore(rounds, roundId) {
+  const ids = [];
+  for (let r = roundId - 1n; r >= 1n && r >= roundId - BigInt(RECORD_DEPTH); r--) ids.push(r);
+  const past = await Promise.all(ids.map(async (id) => ({ id, round: await rounds.getRound(id) })));
+  return past.filter((p) => Number(p.round.phase) === PHASE.Settled);
+}
+
+async function recordOf(rounds, past, address) {
+  const entries = await Promise.all(past.map((p) => rounds.entryOf(p.id, address)));
+  const scores = past.flatMap((p, i) => (entries[i].revealed ? [brierOf(Number(entries[i].probBps), p.round.up)] : []));
+  const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+  return { pastRounds: scores.length, pastBrier: avg === null ? null : Number(avg.toFixed(3)) };
+}
+
+async function rowOf(rounds, roundId, past, nameOf, address) {
+  const entry = await rounds.entryOf(roundId, address);
+  if (!entry.revealed) return null;
+  const [info, record] = await Promise.all([rounds.agents(address), recordOf(rounds, past, address)]);
+  return {
+    agent: nameOf(address),
+    saysUpPct: Number(entry.probBps) / 100,
+    bondHbar: Number(ethers.formatUnits(entry.bond, 8)),
+    reputation: Number(info.reputation) / 10_000,
+    ...record,
+  };
 }
 
 async function buildTable(rounds, roundId, nameOf, self) {
-  const round = await rounds.getRound(roundId);
-  const rows = [];
-  for (const address of round.agents) {
-    if (address.toLowerCase() === self.toLowerCase()) continue;
-    const entry = await rounds.entryOf(roundId, address);
-    if (!entry.revealed) continue;
-    const reputation = Number((await rounds.agents(address)).reputation) / 10_000;
-    rows.push({
-      agent: nameOf(address),
-      saysUpPct: Number(entry.probBps) / 100,
-      bondHbar: Number(ethers.formatUnits(entry.bond, 8)),
-      reputation,
-      ...(await recordOf(rounds, roundId, address)),
-    });
-  }
-  return rows.sort((a, b) => a.agent.localeCompare(b.agent));
+  const [round, past] = await Promise.all([rounds.getRound(roundId), settledBefore(rounds, roundId)]);
+  const others = round.agents.filter((address) => address.toLowerCase() !== self.toLowerCase());
+  const rows = await Promise.all(others.map((address) => rowOf(rounds, roundId, past, nameOf, address)));
+  return rows.filter(Boolean).sort((a, b) => a.agent.localeCompare(b.agent));
 }
 
 function crowdPct(rows) {
@@ -70,7 +73,9 @@ function parseReply(json, rows) {
   return { probBps: clampBps(p * 10_000), discount, reason: String(json.reason || "").slice(0, 160) };
 }
 
-function createAggregator({ name, wallet, rounds, bondHbar, weibarsPerUnit, llm, nameOf, maxShiftPct, log, publish }) {
+const wallClock = () => Math.floor(Date.now() / 1000);
+
+function createAggregator({ name, wallet, rounds, bondHbar, weibarsPerUnit, llm, nameOf, maxShiftPct, log, publish, clock = wallClock }) {
   const address = wallet.address;
   const contract = rounds.connect(wallet);
   const bond = BigInt(Math.round(bondHbar * 1e8)) * weibarsPerUnit;
@@ -81,10 +86,11 @@ function createAggregator({ name, wallet, rounds, bondHbar, weibarsPerUnit, llm,
     return receipt;
   }
 
-  async function blendRound(status, { prices, market }) {
+  async function blendRound(status, decideAt, { prices, market }) {
     const rows = await buildTable(rounds, status.roundId, nameOf, address);
     if (rows.length === 0) return log(name, `r${status.roundId}: no revealed agents, staying out`);
     const view = parseReply(await llm.ask(buildPrompt(rows, prices, maxShiftPct, market)), rows);
+    if (!canStillSend(clock(), decideAt)) return log(name, `r${status.roundId}: the view came too late to land before decide, staying out`);
     await send(`blend r${status.roundId} ${view.probBps / 100}%`, contract.blend(view.probBps, { value: bond, gasLimit: BLEND_GAS }));
     await publish({
       kind: "blend",
@@ -111,7 +117,7 @@ function createAggregator({ name, wallet, rounds, bondHbar, weibarsPerUnit, llm,
     const decideAt = Number(await rounds.decideAt(status.roundId));
     if (!isJudgeTime(now, Number(status.revealEnd), decideAt)) return;
     if ((await rounds.entryOf(status.roundId, address)).bond !== 0n) return;
-    await blendRound(status, context);
+    await blendRound(status, decideAt, context);
   }
 
   return { name, address, tick };
