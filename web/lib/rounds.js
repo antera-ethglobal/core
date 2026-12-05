@@ -55,6 +55,16 @@ export const hbar = (tiny) => Number(tiny) / TINY;
 const shortOf = (addr) => `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 export const link = (kind, id) => `${ROUNDS.explorer}/${kind}/${id}`;
 export const hcsRecord = (sequence) => `${ROUNDS.mirrorUrl}/topics/${ROUNDS.topicId}/messages/${sequence}`;
+
+export function paymentLink(txId) {
+  const match = /^(\d+\.\d+\.\d+)@(\d+)\.(\d+)$/.exec(txId || "");
+  return match ? link("transaction", `${match[1]}-${match[2]}-${match[3]}`) : null;
+}
+
+export function paidOf(paid) {
+  const href = paymentLink(paid?.txId);
+  return href ? { href, amountHbar: Number(paid.amountHbar), seller: String(paid.seller) } : undefined;
+}
 export const encode = (functionName, args = []) => encodeFunctionData({ abi: ABI, functionName, args });
 
 export function commitmentOf(roundId, agent, probBps, salt) {
@@ -136,7 +146,7 @@ async function readTopic() {
       try {
         const e = JSON.parse(textOf(m.message));
         if (e.contract !== ROUNDS.contractId) continue;
-        if (e.kind === "forecast" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: wholeWords(e.rationale, CUT_AT.forecast), model: e.model, at: m.consensus_timestamp });
+        if (e.kind === "forecast" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: wholeWords(e.rationale, CUT_AT.forecast), model: e.model, paid: paidOf(e.paid), at: m.consensus_timestamp });
         if (e.kind === "decision" || e.kind === "outcome") records.set(`${e.kind}:${e.round}`, Number(m.sequence_number));
         if (e.kind === "blend" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: wholeWords(e.reason, CUT_AT.blend), model: e.model, discount: e.discount, at: m.consensus_timestamp });
       } catch {}

@@ -301,6 +301,11 @@ function AgentsTable({ s }) {
                 {a.reason.model ? `${a.reason.model}: ` : ""}{a.reason.text}
               </a>
             ) : null}
+            {a.reason?.paid ? (
+              <a className="rationale-line" style={{ marginTop: "2px" }} href={a.reason.paid.href} target="_blank" rel="noreferrer">
+                bought over x402: {a.reason.paid.amountHbar} HBAR to {a.reason.paid.seller} for this quote ↗
+              </a>
+            ) : null}
           </span>
         </div>
       ))}
