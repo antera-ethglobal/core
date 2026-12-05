@@ -9,6 +9,7 @@ const ROOT = path.join(__dirname, "..");
 const ENS_FILE = path.join(ROOT, "deployments", "sepolia-ens.json");
 const CONSENTS_FILE = path.join(ROOT, "deployments", "sepolia-ens-consents.json");
 const VALID_DAYS = 365;
+const RENEW_DAYS = 30;
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const log = (who, msg) => console.log(`${who.padEnd(8)} ${msg}`);
@@ -17,7 +18,8 @@ async function main() {
   const accounts = readJson(process.argv[2] || path.join(ROOT, ".accounts.testnet.json"));
   const ens = readJson(ENS_FILE);
   const consents = fs.existsSync(CONSENTS_FILE) ? readJson(CONSENTS_FILE) : {};
-  const expiresAt = Math.floor(Date.now() / 1000) + VALID_DAYS * 86_400;
+  const now = Math.floor(Date.now() / 1000);
+  const expiresAt = now + VALID_DAYS * 86_400;
 
   for (const agent of [...ROSTER, JUDGE]) {
     const named = ens.agents[agent.name];
@@ -29,6 +31,11 @@ async function main() {
     const wallet = new ethers.Wallet(normalizeEcdsaKey(account.key));
     if (wallet.address !== named.address) {
       log(agent.name, `skipped: this key is ${wallet.address}, but ${named.name} points to ${named.address}`);
+      continue;
+    }
+    const held = consents[agent.name];
+    if (held && held.name === named.name && held.account === wallet.address && held.expiresAt > now + RENEW_DAYS * 86_400) {
+      log(agent.name, `kept: the consent for ${named.name} is still valid`);
       continue;
     }
     consents[agent.name] = await signConsent(wallet, named.name, expiresAt);
