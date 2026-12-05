@@ -278,6 +278,7 @@ function AgentsTable({ s }) {
                 <a className="proof-link" href={ensLink(a.ens.name)} target="_blank" rel="noreferrer">{a.ens.name}</a>
                 <span className="mono" style={{ display: "block" }}>
                   <VerifyBadge ok={a.ens.verified} label={a.ens.verified ? "verified" : "not verified"} tip={explainChecks(a.ens)} />
+                  {a.ens.status && a.ens.status !== "active" ? <> · {a.ens.status} on ENS</> : null}
                   {a.ens.agentId ? (
                     <> · <a href={link("contract", ROUNDS.reputationRegistryId)} target="_blank" rel="noreferrer">ERC-8004 #{a.ens.agentId} ↗</a></>
                   ) : null}
