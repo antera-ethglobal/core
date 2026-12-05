@@ -27,6 +27,7 @@ async function main() {
   const registry = new ethers.Contract(identity.identityRegistry, OWNER_ABI, hedera);
   const contract = new ethers.Contract(rounds.roundsAddress, ROUNDS_ABI, hedera);
   const pruneBelow = BigInt(rounds.config.pruneBelow);
+  const site = (process.env.SITE_URL || "").replace(/\/+$/, "");
   const names = createNames({ deployment: ens, wallet: sepoliaWallet() });
 
   for (const agent of [...ROSTER, JUDGE]) {
@@ -38,7 +39,8 @@ async function main() {
     const address = await registry.ownerOf(agentId);
     const status = statusOf(await contract.agents(address), pruneBelow);
     const context = agentContext({ label: agent.name, text: agent.text, contractId: rounds.roundsContractId, bondHbar: agent.bondHbar, registry7930: ens.agentRegistry7930, agentId, status });
-    const result = await names.ensureAgent({ label: agent.name, address, agentId, context, consent: consents[agent.name] }, { dryRun });
+    const endpoint = site ? `${site}/fleet/?name=${agent.name}` : undefined;
+    const result = await names.ensureAgent({ label: agent.name, address, agentId, context, consent: consents[agent.name], endpoint }, { dryRun });
     const plan = [result.missing.length && `set ${result.missing.length} record(s)`, result.create && "create name", result.repoint && "move to the agents' resolver"].filter(Boolean).join(", ");
     log(agent.name, `${result.name} -> ${address} #${agentId} ${status}: ${plan ? `${dryRun ? "would " : ""}${plan}` : "up to date"}`);
     for (const tx of result.sent) log(agent.name, `  ${tx.step} ${tx.hash}`);

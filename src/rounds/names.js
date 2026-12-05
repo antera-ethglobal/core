@@ -7,6 +7,7 @@ const HEDERA_TESTNET_CHAIN_ID = 296;
 const HEDERA_TESTNET_COIN_TYPE = 0x80000000 + HEDERA_TESTNET_CHAIN_ID;
 const CONTEXT_KEY = "agent-context";
 const PAYMENT_KEY = "payment-preference";
+const WEB_ENDPOINT_KEY = "agent-endpoint[web]";
 const HBAR_ON_HEDERA_TESTNET = "0x0001000002012800";
 const NAME_VALID_SEC = 365 * 86_400;
 const RECORD_ROLES = (1n << 0n) | (1n << 4n) | (1n << 24n);
@@ -133,13 +134,14 @@ function createNames({ deployment, wallet }) {
     }
   }
 
-  function recordsFor(name, { address, agentId, context, consent }) {
+  function recordsFor(name, { address, agentId, context, consent, endpoint }) {
     return [
       { type: "address", coinType: HEDERA_TESTNET_COIN_TYPE, address },
       { type: "text", key: CONTEXT_KEY, value: context },
       { type: "text", key: registrationKey(deployment.agentRegistry7930, agentId), value: "1" },
       { type: "data", key: PAYMENT_KEY, value: HBAR_ON_HEDERA_TESTNET },
       ...(consent ? consentRecords(name, address, consent) : []),
+      ...(endpoint ? [{ type: "text", key: WEB_ENDPOINT_KEY, value: endpoint }] : []),
     ];
   }
 
@@ -149,12 +151,12 @@ function createNames({ deployment, wallet }) {
     return { step, hash: tx.hash, block: receipt.blockNumber };
   }
 
-  async function ensureAgent({ label, address, agentId, context, consent }, { dryRun = false } = {}) {
+  async function ensureAgent({ label, address, agentId, context, consent, endpoint }, { dryRun = false } = {}) {
     const name = `${label}${suffix}`;
     const create = !(await exists(name));
     const repoint = !create && (await registry.getResolver(label)) !== resolverAddress;
     const missing = [];
-    for (const record of recordsFor(name, { address, agentId, context, consent })) {
+    for (const record of recordsFor(name, { address, agentId, context, consent, endpoint })) {
       if (!(await matches(name, record))) missing.push(record);
     }
     const sent = [];
