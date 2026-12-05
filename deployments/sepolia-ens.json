@@ -1,0 +1,29 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "ensVersion": "v2",
+  "registeredAt": "2026-12-05",
+  "parent": "antera.eth",
+  "owner": "0xECF0B8fAA51ba90110F81B966cEB7B26D70A6783",
+  "resolver": "0xE7097335945924F32F1FE6566a31B0551b33E99B",
+  "subregistry": "0x936f74ACD1FAB57e000Fb78f5A37dbe0767DB650",
+  "universalResolver": "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe",
+  "ethRegistrar": "0xf633e7FC17e2bbE0D0965D18ec1821dcB754a3d3",
+  "ethRegistry": "0xD4eBcbBdF463C9c45784603Db0dDD499BC44A8B4",
+  "paymentToken": "0x240b0316Df57887DBBE58b586508b19e633a14aa",
+  "agentRegistry7930": "0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e",
+  "agents": {
+    "trend": { "name": "trend.antera.eth", "agentId": 375 }
+  },
+  "transactions": {
+    "commit": "0x1298cf3e96893709057abb6b1c652e9319a6597acae15998ad4e07cb19b45181",
+    "resolverDeploy": "0xbf313b99b4b841760dd3e03c16c8a6e6aa3b853cba6af87a0e0e9ca92df8c718",
+    "paymentTokenMint": "0x5ca05f4f7dfdb14a3b9a83cc7f5ef6c0a653486ff290eb5383021bfcb8e8a2f0",
+    "paymentTokenApprove": "0x212631393ef91906e8a2fe09ef94ba2c88bd2bf331e0adcfb88229e0c93b15ad",
+    "register": "0xa60589a62dce7ec5e306e13483d15a5d08de924ccd101e30c5159eaf40453dd2",
+    "subregistryDeploy": "0x6c3578da3e6ab8256b17139d7b93f24b9df13ce5b48d405b91afdc995ab3e0b4",
+    "subregistrySet": "0x8d830643ce1e3af056227b0c582849f53f062c41495f06149b5e40759923b284",
+    "trendSubname": "0x565f2de01e9879071ee87f3173ab718637c964cd6fa68782ffa4f12aaa96f26c",
+    "trendRecords": "0xd84ad8a42cbb3a6da174dbef4491f738c1bab704b5c6b7a94b08db37fe6e8b62"
+  }
+}
