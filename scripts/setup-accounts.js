@@ -31,7 +31,7 @@ async function fetchHbarBalance(mirrorUrl, accountId) {
   return Number(data.balance?.balance || 0) / 1e8;
 }
 
-async function provisionTestnetAccounts() {
+async function provisionTestnetAccounts(only = []) {
   const net = getNetworkConfig("testnet");
   const operator = resolveOperator("testnet");
   if (!operator) {
@@ -46,7 +46,8 @@ async function provisionTestnetAccounts() {
     const opHbar = await fetchHbarBalance(net.mirrorUrl, operator.id);
     console.log(`Operator ${operator.id} balance: ${opHbar.toFixed(2)} HBAR`);
 
-    for (const role of ROLES) {
+    const wanted = only.length ? ROLES.filter((role) => only.includes(role)) : ROLES;
+    for (const role of wanted) {
       const targetHbar = TARGET_HBAR_BY_ROLE[role];
       if (saved[role]?.id && saved[role]?.key) {
         const currentHbar = await fetchHbarBalance(net.mirrorUrl, saved[role].id);
@@ -88,7 +89,7 @@ async function provisionTestnetAccounts() {
 }
 
 if (require.main === module) {
-  provisionTestnetAccounts().catch((err) => {
+  provisionTestnetAccounts(process.argv.slice(2)).catch((err) => {
     console.error(err.message);
     process.exitCode = 1;
   });

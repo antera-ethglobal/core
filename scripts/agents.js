@@ -66,7 +66,12 @@ async function main() {
   const horizonMin = Math.round(Number(deployment.config.horizonSec) / 60);
 
   const busFor = (acct) => createHederaAuditBus({ networkConfig: net, operator: { id: acct.id, key: acct.key }, topicId: deployment.topicId });
-  const publisher = (name, bus) => (entry) => bus.publish({ ...entry, contract: deployment.roundsContractId }).catch((err) => log(name, `hcs failed: ${err.message}`));
+  const publisher = (name, bus) => (entry) => {
+    const record = { ...entry, contract: deployment.roundsContractId };
+    return bus.publish(record)
+      .catch(() => busFor(resolveOperator("testnet")).publish(record))
+      .catch((err) => log(name, `hcs failed: ${err.message}`));
+  };
   const names = new Map(Object.entries(accounts).map(([role, acct]) => [new ethers.Wallet(acct.key).address.toLowerCase(), ROSTER.find((r) => r.account === role)?.name || role]));
   const nameOf = (address) => names.get(address.toLowerCase()) || `external-${address.slice(2, 8).toLowerCase()}`;
 
