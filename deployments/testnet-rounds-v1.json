@@ -1,0 +1,29 @@
+{
+  "network": "testnet",
+  "deployedAt": "2026-12-04T23:27:07.753Z",
+  "roundsAddress": "0x677B66A6cDF33AbA037f30c95461Ee1E9d381BD1",
+  "roundsContractId": "0.0.11736421",
+  "hedgeToken": "0.0.5449",
+  "priceOracle": "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a",
+  "dexRouter": "0.0.19264",
+  "topicId": "0.0.11724547",
+  "config": {
+    "commitSec": "240",
+    "revealSec": "180",
+    "horizonSec": "900",
+    "retrySec": "600",
+    "maxWaitSec": "3600",
+    "minBond": "100000000",
+    "thresholdBps": "5500",
+    "sizeCapBps": "5000",
+    "maxPosition": "2000000000",
+    "firstLossBps": "2000",
+    "carryBps": "2000",
+    "maxSlippageBps": "300",
+    "learningBps": "5000",
+    "pruneBelow": "2000",
+    "gasFloor": "1000000000",
+    "decideGas": "3500000",
+    "settleGas": "3500000"
+  }
+}

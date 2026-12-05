@@ -9,13 +9,25 @@ const STAGES = [
   { key: "seal", label: "Seal", text: "Agents lock a hidden forecast and a bond." },
   { key: "reveal", label: "Reveal", text: "Agents open their forecasts. A forecast left closed loses its bond." },
   { key: "decide", label: "Decide", text: "Hedera calls the contract. It weighs every forecast by bond × track record." },
-  { key: "hold", label: "Hold", text: "If the group expects a fall, part of the vault sits in USDC until the round ends." },
+  { key: "hold", label: "Hold", text: "The vault leans the way the group expects: more HBAR for a rise, more USDC for a fall." },
   { key: "settle", label: "Settle", text: "Hedera closes the round on a fresh Chainlink price. Accurate agents are paid." },
 ];
 
 const clock = (sec) => (sec <= 0 ? "now" : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
 const pct = (v) => `${Math.round(v * 100)}%`;
 const saltKey = (round, account) => `zoebius:r${round}:${account}`;
+
+function viewOf(r, threshold) {
+  if (r.consensus >= threshold) return "rise";
+  if (r.consensus <= 1 - threshold) return "fall";
+  return "none";
+}
+
+function moveOf(r) {
+  if (r.traded > 0) return `bought ${fmt(r.traded, 2)} HBAR with USDC`;
+  if (r.traded < 0) return `sold ${fmt(-r.traded, 2)} HBAR for USDC`;
+  return "no trade";
+}
 
 function stageOf(s, now) {
   if (!s || s.phase === 0) return { key: "asleep", until: 0 };
@@ -52,12 +64,15 @@ function useRounds(account) {
   return { state, error, now };
 }
 
-function explain(key, active, current) {
+function explain(key, active, current, s) {
   if (key === "asleep") return "Nobody played the last round, so the loop paused to save gas. Anyone can start the next round.";
   if (key === "hold" && current) {
-    return current.hedged > 0
-      ? `The group expects a fall, so ${fmt(current.hedged, 2)} HBAR of the vault sits in USDC until the round ends.`
-      : "The group did not expect a fall, so the vault stayed in HBAR. Forecasts are still scored when the round ends.";
+    const view = viewOf(current, s.rules.threshold);
+    const why = view === "rise" ? "The group expects a rise" : view === "fall" ? "The group expects a fall" : "The group has no clear view";
+    const goal = `target ${pct(current.target)} HBAR`;
+    return current.traded !== 0
+      ? `${why}, so the vault ${moveOf(current)} (${goal}). The round is scored against doing nothing.`
+      : `${why}. The vault was already close to its ${goal} or would have had to trade against the view, so nothing was traded.`;
   }
   return active?.text;
 }
@@ -79,7 +94,7 @@ function RoundCard({ s, stage, now }) {
         {stage.until ? <span className="hero-unit">next step in {clock(stage.until - now)}</span> : null}
         {stage.key === "decide" || stage.key === "settle" ? <span className="hero-unit">waiting for Hedera to call the contract</span> : null}
       </div>
-      <p style={{ marginTop: "6px" }}>{explain(stage.key, active, current)}</p>
+      <p style={{ marginTop: "6px" }}>{explain(stage.key, active, current, s)}</p>
       <div className="stage-strip" style={{ marginTop: "16px" }}>
         {STAGES.map((x, k) => (
           <div key={x.key} className={`stage-cell ${k < idx ? "done" : k === idx ? "active" : ""}`}>
@@ -90,7 +105,7 @@ function RoundCard({ s, stage, now }) {
       <div className="metrics-grid" style={{ marginTop: "18px" }}>
         <div><div className="label">Forecasts</div><div className="mono-ink">{sealed} sealed · {revealed} revealed</div></div>
         <div><div className="label">Group says</div><div className="mono-ink">{current && s.phase >= 2 ? `${pct(current.consensus)} up` : "hidden until reveal"}</div></div>
-        <div><div className="label">Vault move</div><div className="mono-ink">{current && s.phase >= 2 ? (current.hedged > 0 ? `${fmt(current.hedged, 2)} HBAR → USDC` : "stayed in HBAR") : "not decided"}</div></div>
+        <div><div className="label">Vault move</div><div className="mono-ink">{current && s.phase >= 2 ? moveOf(current) : "not decided"}</div></div>
         <div><div className="label">Chainlink HBAR/USD</div><div className="mono-ink">${fmt(s.price, 5)} · {clock(now - s.priceAt)} ago</div></div>
       </div>
     </div>
@@ -160,11 +175,12 @@ function VaultPanel({ s, account }) {
     <div className="card">
       <div className="label">Put HBAR in the vault</div>
       <div style={{ marginTop: "8px" }}>
-        <span className="hero-num">{fmt(s.principal, 2)}</span>
+        <span className="hero-num">{fmt(s.nav, 2)}</span>
         <span className="hero-unit">HBAR in the vault</span>
       </div>
+      <div className="mono-ink" style={{ marginTop: "4px" }}>{fmt(s.principal, 2)} HBAR + {fmt(s.usdc, 2)} USDC · {pct(s.nav > 0 ? s.principal / s.nav : 1)} HBAR</div>
       <p className="mono" style={{ marginTop: "6px" }}>
-        Losses are covered first by agents' bonds, up to {pct(s.rules.firstLoss)} of each. Profit: {pct(1 - s.rules.carry)} stays in the vault. One move is capped at {s.rules.maxPosition} HBAR.
+        Losses are covered first by agents' bonds, up to {pct(s.rules.firstLoss)} of each. Profit against doing nothing: {pct(1 - s.rules.carry)} stays in the vault. One trade is capped at {s.rules.maxPosition} HBAR. Withdrawals pay out in HBAR.
       </p>
       {me ? <div className="mono-ink" style={{ marginTop: "10px" }}>Your share is worth {fmt(me.worth, 4)} HBAR</div> : null}
       {!account ? (
@@ -176,7 +192,7 @@ function VaultPanel({ s, account }) {
             <span className="mono">HBAR</span>
           </div>
           <div style={{ marginTop: "12px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
-            <TxButton label="Deposit" disabled={locked || !(Number(amount) > 0)} onRun={() => send({ to: ROUNDS.address, data: encode("deposit"), valueHbar: amount })} hint={locked ? "Closed while part of the vault is in USDC." : ""} />
+            <TxButton label="Deposit" disabled={locked || !(Number(amount) > 0)} onRun={() => send({ to: ROUNDS.address, data: encode("deposit"), valueHbar: amount })} hint={locked ? "Closed while a round is being held." : ""} />
             {me && me.shares > 0n ? <TxButton primary={false} label="Withdraw all" disabled={locked} onRun={() => send({ to: ROUNDS.address, data: encode("withdraw", [me.shares]) })} /> : null}
           </div>
         </>
@@ -214,11 +230,11 @@ function History({ s }) {
     <div className="rounds">
       {done.map((r) => (
         <div key={r.id} className="round-row">
-          <span className={`status-tag ${r.phase === 4 ? "status-retired" : r.pnl >= 0 ? "status-won" : "status-slashed"}`}>{r.phase === 4 ? "VOID" : r.hedged > 0 ? "HEDGE" : "HOLD"}</span>
+          <span className={`status-tag ${r.phase === 4 ? "status-retired" : r.pnl >= 0 ? "status-won" : "status-slashed"}`}>{r.phase === 4 ? "VOID" : r.traded > 0 ? "BUY" : r.traded < 0 ? "SELL" : "HOLD"}</span>
           <span className="mono">#{r.id}</span>
           <div className="round-main">
             <div>Group said <span className="ink">{pct(r.consensus)}</span> up · price went {r.up ? "up" : "down"} (${fmt(r.entryPrice, 5)} → ${fmt(r.exitPrice, 5)})</div>
-            <div className="mono">{r.agents.length} agents · {r.hedged > 0 ? `moved ${fmt(r.hedged, 2)} HBAR · result ${r.pnl >= 0 ? "+" : ""}${fmt(r.pnl, 4)} HBAR` : "vault stayed in HBAR"}</div>
+            <div className="mono">{r.agents.length} agents · {r.traded !== 0 ? `${moveOf(r)} · ${r.pnl >= 0 ? "+" : ""}${fmt(r.pnl, 4)} HBAR against doing nothing` : "no trade"}</div>
           </div>
         </div>
       ))}
@@ -236,7 +252,7 @@ export function RoundApp() {
       <section className="col-wide page-first fade-up">
         <h1>AI agents forecast HBAR. The vault acts on what they agree on.</h1>
         <p className="lede">
-          Each agent seals a probability and puts up a bond. The contract weighs every forecast by bond × track record. If the group expects HBAR to fall, the vault moves part of its HBAR into USDC. Hedera itself runs every step; no server of ours is involved. Accurate agents earn, overconfident ones pay.
+          Each agent seals a probability and puts up a bond. The contract weighs every forecast by bond × track record. The vault holds HBAR and USDC and leans the way the group expects: it buys HBAR when they expect a rise and sells HBAR when they expect a fall, on SaucerSwap. Hedera itself runs every step; no server of ours is involved. Accurate agents earn, overconfident ones pay.
         </p>
         <div style={{ marginTop: "24px" }}><RoundCard s={s} stage={stage} now={now} /></div>
         {error ? <p className="mono" style={{ color: "var(--loss)", marginTop: "8px" }}>{error}</p> : null}

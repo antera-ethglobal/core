@@ -3,8 +3,8 @@ import { createPublicClient, encodeAbiParameters, encodeFunctionData, http, kecc
 const TINY = 1e8;
 
 export const ROUNDS = {
-  address: process.env.NEXT_PUBLIC_ROUNDS_ADDRESS || "0x677B66A6cDF33AbA037f30c95461Ee1E9d381BD1",
-  contractId: process.env.NEXT_PUBLIC_ROUNDS_CONTRACT_ID || "0.0.11736421",
+  address: process.env.NEXT_PUBLIC_ROUNDS_ADDRESS || "0x469C86bfBAF86987c6cc8172B6ecd0d7d42b6C84",
+  contractId: process.env.NEXT_PUBLIC_ROUNDS_CONTRACT_ID || "0.0.11738569",
   topicId: process.env.NEXT_PUBLIC_ROUNDS_TOPIC_ID || "0.0.11724547",
   rpcUrl: process.env.NEXT_PUBLIC_HEDERA_RPC_URL || "https://testnet.hashio.io/api",
   mirrorUrl: process.env.NEXT_PUBLIC_MIRROR_NODE_URL || "https://testnet.mirrornode.hedera.com/api/v1",
@@ -22,10 +22,10 @@ export const ROUNDS = {
 export const PHASES = ["Not started", "Open", "Decided", "Settled", "Voided"];
 
 const ABI = parseAbi([
-  "function status() view returns ((uint256 roundId, uint8 phase, uint64 commitEnd, uint64 revealEnd, uint64 settleAfter, uint256 entrants, uint256 principal, uint256 totalShares, uint256 heldBonds, bool running, uint256 agentCount))",
-  "function getRound(uint256) view returns ((uint8 phase, uint64 commitEnd, uint64 revealEnd, uint64 settleAfter, uint256 consensusBps, uint256 revealedBond, uint256 hedged, uint256 tokensHeld, int256 entryPrice, uint256 entryUpdatedAt, int256 exitPrice, int256 pnl, bool up, address[] agents))",
+  "function status() view returns ((uint256 roundId, uint8 phase, uint64 commitEnd, uint64 revealEnd, uint64 settleAfter, uint256 entrants, uint256 principal, uint256 tokens, uint256 nav, uint256 totalShares, uint256 heldBonds, bool running, uint256 agentCount))",
+  "function getRound(uint256) view returns ((uint8 phase, uint64 commitEnd, uint64 revealEnd, uint64 settleAfter, uint256 consensusBps, uint256 revealedBond, uint256 targetHbarBps, int256 traded, uint256 hbarBefore, uint256 tokensBefore, int256 entryPrice, uint256 entryUpdatedAt, int256 exitPrice, int256 pnl, bool up, address[] agents))",
   "function entryOf(uint256, address) view returns ((bytes32 commitHash, uint256 bond, uint256 probBps, bool revealed))",
-  "function config() view returns (uint256 commitSec, uint256 revealSec, uint256 horizonSec, uint256 retrySec, uint256 maxWaitSec, uint256 minBond, uint256 thresholdBps, uint256 sizeCapBps, uint256 maxPosition, uint256 firstLossBps, uint256 carryBps, uint256 maxSlippageBps, uint256 learningBps, uint256 pruneBelow, uint256 gasFloor, uint256 decideGas, uint256 settleGas)",
+  "function config() view returns (uint256 commitSec, uint256 revealSec, uint256 horizonSec, uint256 retrySec, uint256 maxWaitSec, uint256 minBond, uint256 thresholdBps, uint256 sizeCapBps, uint256 maxPosition, uint256 firstLossBps, uint256 carryBps, uint256 maxSlippageBps, uint256 learningBps, uint256 pruneBelow, uint256 gasFloor, uint256 decideGas, uint256 settleGas, uint256 minTrade)",
   "function agents(address) view returns (bool joined, uint256 reputation)",
   "function agentAddresses() view returns (address[])",
   "function pending(address) view returns (uint256)",
@@ -72,7 +72,8 @@ async function readRound(id) {
     phase: Number(r.phase),
     consensus: Number(r.consensusBps) / 10_000,
     revealedBond: hbar(r.revealedBond),
-    hedged: hbar(r.hedged),
+    target: Number(r.targetHbarBps) / 10_000,
+    traded: Number(r.traded) / TINY,
     entryPrice: Number(r.entryPrice) / 1e8,
     exitPrice: Number(r.exitPrice) / 1e8,
     pnl: Number(r.pnl) / 1e8,
@@ -161,6 +162,8 @@ export async function fetchRoundsState(account) {
     settleAfter: Number(status.settleAfter),
     running: status.running,
     principal: hbar(status.principal),
+    usdc: Number(status.tokens) / 1e6,
+    nav: hbar(status.nav),
     heldBonds: hbar(status.heldBonds),
     totalShares: status.totalShares,
     spare: hbar(spare),

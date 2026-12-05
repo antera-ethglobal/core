@@ -45,6 +45,7 @@ contract ZoebiusRounds {
         uint256 gasFloor;
         uint256 decideGas;
         uint256 settleGas;
+        uint256 minTrade;
     }
 
     struct Round {
@@ -54,8 +55,10 @@ contract ZoebiusRounds {
         uint64 settleAfter;
         uint256 consensusBps;
         uint256 revealedBond;
-        uint256 hedged;
-        uint256 tokensHeld;
+        uint256 targetHbarBps;
+        int256 traded;
+        uint256 hbarBefore;
+        uint256 tokensBefore;
         int256 entryPrice;
         uint256 entryUpdatedAt;
         int256 exitPrice;
@@ -72,6 +75,8 @@ contract ZoebiusRounds {
         uint64 settleAfter;
         uint256 entrants;
         uint256 principal;
+        uint256 tokens;
+        uint256 nav;
         uint256 totalShares;
         uint256 heldBonds;
         bool running;
@@ -119,7 +124,7 @@ contract ZoebiusRounds {
     event Committed(uint256 indexed roundId, address indexed agent, bytes32 commitHash, uint256 bond);
     event Revealed(uint256 indexed roundId, address indexed agent, uint256 probBps);
     event Forfeited(uint256 indexed roundId, address indexed agent, uint256 bond);
-    event Decided(uint256 indexed roundId, uint256 consensusBps, uint256 hedged, int256 entryPrice, uint256 settleAfter);
+    event Decided(uint256 indexed roundId, uint256 consensusBps, uint256 targetHbarBps, int256 traded, int256 entryPrice, uint256 settleAfter);
     event SettleDeferred(uint256 indexed roundId, uint256 nextTry);
     event Settled(uint256 indexed roundId, bool up, int256 exitPrice, int256 pnl, uint256 coverFromBonds, uint256 carryToAgents);
     event Scored(uint256 indexed roundId, address indexed agent, uint256 probBps, uint256 brier, uint256 payout, uint256 reputation);
@@ -156,7 +161,7 @@ contract ZoebiusRounds {
         if (config_.firstLossBps > MAX_FIRST_LOSS_BPS || config_.thresholdBps <= BPS / 2 || config_.thresholdBps >= BPS) {
             revert InvalidConfig();
         }
-        if (config_.sizeCapBps > BPS || config_.carryBps > BPS || config_.maxSlippageBps > BPS || config_.minBond == 0 || config_.decideGas == 0 || config_.settleGas == 0) {
+        if (config_.sizeCapBps > BPS || config_.carryBps > BPS || config_.maxSlippageBps > BPS || config_.minBond == 0 || config_.decideGas == 0 || config_.settleGas == 0 || config_.minTrade == 0) {
             revert InvalidConfig();
         }
         owner = msg.sender;
@@ -178,7 +183,8 @@ contract ZoebiusRounds {
     function deposit() external payable {
         if (msg.value == 0) revert InvalidAmount();
         if (rounds[roundCount].phase == Phase.Decided) revert WrongPhase();
-        uint256 minted = totalShares == 0 || principal == 0 ? msg.value : (msg.value * totalShares) / principal;
+        uint256 value = nav();
+        uint256 minted = totalShares == 0 || value == 0 ? msg.value : (msg.value * totalShares) / value;
         if (minted == 0) revert InvalidAmount();
         shares[msg.sender] += minted;
         totalShares += minted;
@@ -189,10 +195,12 @@ contract ZoebiusRounds {
     function withdraw(uint256 shareAmount) external {
         if (rounds[roundCount].phase == Phase.Decided) revert WrongPhase();
         if (shareAmount == 0 || shareAmount > shares[msg.sender]) revert InvalidAmount();
-        uint256 amount = worth(shareAmount);
+        uint256 hbarPart = (principal * shareAmount) / totalShares;
+        uint256 tokenPart = (tokenBalance() * shareAmount) / totalShares;
         shares[msg.sender] -= shareAmount;
         totalShares -= shareAmount;
-        principal -= amount;
+        principal -= hbarPart;
+        uint256 amount = hbarPart + (tokenPart > 0 ? _sellTokens(tokenPart) : 0);
         _send(msg.sender, amount);
         emit Withdrawn(msg.sender, amount, shareAmount);
     }
@@ -273,14 +281,10 @@ contract ZoebiusRounds {
         round.consensusBps = _consensus(roundId, round);
         round.entryPrice = price;
         round.entryUpdatedAt = updatedAt;
-        round.hedged = _hedgeSize(round.consensusBps);
-        if (round.hedged > 0) {
-            principal -= round.hedged;
-            round.tokensHeld = _swapIn(round.hedged);
-        }
+        _rebalance(round);
         round.settleAfter = uint64(block.timestamp + config.horizonSec);
         round.phase = Phase.Decided;
-        emit Decided(roundId, round.consensusBps, round.hedged, price, round.settleAfter);
+        emit Decided(roundId, round.consensusBps, round.targetHbarBps, round.traded, price, round.settleAfter);
         _schedule(roundId, this.settle.selector, round.settleAfter, config.settleGas);
     }
 
@@ -316,7 +320,15 @@ contract ZoebiusRounds {
     }
 
     function worth(uint256 shareAmount) public view returns (uint256) {
-        return totalShares == 0 ? 0 : (shareAmount * principal) / totalShares;
+        return totalShares == 0 ? 0 : (shareAmount * nav()) / totalShares;
+    }
+
+    function tokenBalance() public view returns (uint256) {
+        return hedgeToken.balanceOf(address(this));
+    }
+
+    function nav() public view returns (uint256) {
+        return principal + _hbarValue(tokenBalance());
     }
 
     function spareBalance() public view returns (uint256) {
@@ -334,6 +346,8 @@ contract ZoebiusRounds {
             settleAfter: round.settleAfter,
             entrants: round.agents.length,
             principal: principal,
+            tokens: tokenBalance(),
+            nav: nav(),
             totalShares: totalShares,
             heldBonds: heldBonds,
             running: running,
@@ -394,18 +408,43 @@ contract ZoebiusRounds {
         return weighted / weightSum;
     }
 
-    function _hedgeSize(uint256 consensusBps) private view returns (uint256 size) {
-        if (consensusBps + config.thresholdBps > BPS) return 0;
-        uint256 conviction = (BPS / 2 - consensusBps) * 2;
+    function _targetHbarBps(uint256 consensusBps) private view returns (uint256) {
+        bool bullish = consensusBps >= config.thresholdBps;
+        bool bearish = consensusBps + config.thresholdBps <= BPS;
+        if (!bullish && !bearish) return BPS / 2;
+        uint256 conviction = bullish ? (consensusBps - BPS / 2) * 2 : (BPS / 2 - consensusBps) * 2;
         if (conviction > config.sizeCapBps) conviction = config.sizeCapBps;
-        size = (principal * conviction) / BPS / 2;
-        if (size > config.maxPosition) size = config.maxPosition;
+        return bullish ? BPS / 2 + conviction / 2 : BPS / 2 - conviction / 2;
+    }
+
+    function _rebalance(Round storage round) private {
+        round.hbarBefore = principal;
+        round.tokensBefore = tokenBalance();
+        uint256 value = nav();
+        if (value == 0) return;
+        round.targetHbarBps = _targetHbarBps(round.consensusBps);
+        uint256 want = (value * round.targetHbarBps) / BPS;
+        bool bearish = round.consensusBps + config.thresholdBps <= BPS;
+        bool bullish = round.consensusBps >= config.thresholdBps;
+        if (want > principal && !bearish) {
+            uint256 diff = _min(want - principal, config.maxPosition);
+            if (diff < config.minTrade) return;
+            uint256 received = _sellTokens((tokenBalance() * diff) / (value - principal));
+            principal += received;
+            round.traded = int256(received);
+        } else if (want < principal && !bullish) {
+            uint256 diff = _min(principal - want, config.maxPosition);
+            if (diff < config.minTrade) return;
+            principal -= diff;
+            _buyTokens(diff);
+            round.traded = -int256(diff);
+        }
     }
 
     function _finalize(uint256 roundId, Round storage round, int256 price) private {
         round.exitPrice = price;
         round.up = price > round.entryPrice;
-        round.pnl = _unwind(round);
+        round.pnl = int256(nav()) - int256(round.hbarBefore + _hbarValue(round.tokensBefore));
         uint256 cover;
         uint256 carry;
         if (round.pnl < 0) {
@@ -430,7 +469,9 @@ contract ZoebiusRounds {
             if (!entry.revealed) continue;
             uint256 brier = _brier(entry.probBps, round.up);
             uint256 lambert = (entry.bond * (ONE + brier - avgScore)) / ONE;
-            uint256 payout = lambert + (entry.bond * carry) / bondSum - (entry.bond * cover) / bondSum;
+            uint256 gross = lambert + (entry.bond * carry) / bondSum;
+            uint256 coverShare = (entry.bond * cover) / bondSum;
+            uint256 payout = gross > coverShare ? gross - coverShare : 0;
             _credit(agentAddr, payout);
             paid += payout;
             uint256 reputation = _nextReputation(agents[agentAddr].reputation, brier, avgScore);
@@ -445,7 +486,7 @@ contract ZoebiusRounds {
             Entry storage entry = entries[roundId][round.agents[i]];
             if (entry.revealed) weighted += entry.bond * _brier(entry.probBps, round.up);
         }
-        return weighted / round.revealedBond;
+        return (weighted + round.revealedBond - 1) / round.revealedBond;
     }
 
     function _brier(uint256 probBps, bool up) private pure returns (uint256) {
@@ -463,7 +504,6 @@ contract ZoebiusRounds {
     }
 
     function _void(uint256 roundId, Round storage round) private {
-        _unwind(round);
         for (uint256 i = 0; i < round.agents.length; i++) {
             Entry storage entry = entries[roundId][round.agents[i]];
             if (entry.revealed) _credit(round.agents[i], entry.bond);
@@ -484,24 +524,22 @@ contract ZoebiusRounds {
         pendingTotal += amount;
     }
 
-    function _swapIn(uint256 amount) private returns (uint256) {
+    function _hbarValue(uint256 tokens) private view returns (uint256) {
+        if (tokens == 0) return 0;
+        return dexRouter.getAmountsOut(tokens, _path(address(hedgeToken), wrappedNative))[1];
+    }
+
+    function _buyTokens(uint256 amount) private returns (uint256) {
         address[] memory path = _path(wrappedNative, address(hedgeToken));
-        uint256 quoted = dexRouter.getAmountsOut(amount, path)[1];
-        uint256 floor = (quoted * (BPS - config.maxSlippageBps)) / BPS;
+        uint256 floor = (dexRouter.getAmountsOut(amount, path)[1] * (BPS - config.maxSlippageBps)) / BPS;
         return dexRouter.swapExactETHForTokens{value: amount}(floor, path, address(this), block.timestamp)[1];
     }
 
-    function _unwind(Round storage round) private returns (int256) {
-        if (round.tokensHeld == 0) return 0;
-        uint256 tokens = round.tokensHeld;
-        round.tokensHeld = 0;
+    function _sellTokens(uint256 tokens) private returns (uint256) {
         address[] memory path = _path(address(hedgeToken), wrappedNative);
         if (!hedgeToken.approve(address(dexRouter), tokens)) revert TransferFailed();
-        uint256 quoted = dexRouter.getAmountsOut(tokens, path)[1];
-        uint256 floor = (quoted * (BPS - config.maxSlippageBps)) / BPS;
-        uint256 returned = dexRouter.swapExactTokensForETH(tokens, floor, path, address(this), block.timestamp)[1];
-        principal += returned;
-        return int256(returned) - int256(round.hedged);
+        uint256 floor = (dexRouter.getAmountsOut(tokens, path)[1] * (BPS - config.maxSlippageBps)) / BPS;
+        return dexRouter.swapExactTokensForETH(tokens, floor, path, address(this), block.timestamp)[1];
     }
 
     function _schedule(uint256 roundId, bytes4 step, uint256 second, uint256 gasLimit) private {

@@ -1,8 +1,8 @@
 {
   "network": "testnet",
-  "deployedAt": "2026-12-04T23:27:07.753Z",
-  "roundsAddress": "0x677B66A6cDF33AbA037f30c95461Ee1E9d381BD1",
-  "roundsContractId": "0.0.11736421",
+  "deployedAt": "2026-12-05T02:53:57.990Z",
+  "roundsAddress": "0x469C86bfBAF86987c6cc8172B6ecd0d7d42b6C84",
+  "roundsContractId": "0.0.11738569",
   "hedgeToken": "0.0.5449",
   "priceOracle": "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a",
   "dexRouter": "0.0.19264",
@@ -24,6 +24,7 @@
     "pruneBelow": "2000",
     "gasFloor": "1000000000",
     "decideGas": "3500000",
-    "settleGas": "3500000"
+    "settleGas": "3500000",
+    "minTrade": "100000000"
   }
 }

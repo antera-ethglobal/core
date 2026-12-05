@@ -101,7 +101,7 @@ const p = new ethers.JsonRpcProvider("https://testnet.hashio.io/api", 296, { sta
 const c = new ethers.Contract(d.roundsAddress, abi, p);
 const phases = ["not started", "open", "decided", "settled", "voided"];
 Promise.all([c.status(), c.spareBalance()]).then(([s, spare]) => {
-  console.log(`chain: round ${s.roundId} ${phases[Number(s.phase)]} · loop ${s.running ? "running" : "asleep"} · vault ${(Number(s.principal) / 1e8).toFixed(2)} HBAR · fuel ${(Number(spare) / 1e8).toFixed(2)} HBAR`);
+  console.log(`chain: round ${s.roundId} ${phases[Number(s.phase)]} · loop ${s.running ? "running" : "asleep"} · vault ${(Number(s.nav) / 1e8).toFixed(2)} HBAR (${(Number(s.principal) / 1e8).toFixed(2)} HBAR + ${(Number(s.tokens) / 1e6).toFixed(2)} USDC) · fuel ${(Number(spare) / 1e8).toFixed(2)} HBAR`);
 }).catch((e) => console.log(`chain: unreachable (${e.shortMessage || e.message})`));
 ' 2>/dev/null) || echo "chain: could not read"
 }

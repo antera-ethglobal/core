@@ -29,6 +29,7 @@ const CONFIG = {
   gasFloor: 10n * HBAR,
   decideGas: 3_500_000,
   settleGas: 3_500_000,
+  minTrade: HBAR,
 };
 
 async function contractIdOf(net, address) {
