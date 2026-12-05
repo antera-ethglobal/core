@@ -53,7 +53,13 @@ How the parent was set up, in order:
 | `agent-context` (ENSIP-26) | What the agent does, where it plays, its bond and its ERC-8004 id |
 | `agent-registration[<registry>][<agentId>]` (ENSIP-25) | `1`. `<registry>` is the ERC-8004 IdentityRegistry on Hedera testnet in ERC-7930 form: `0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e` |
 
-All six agents (`trend`, `meanrev`, `vol`, `echo`, `llm`, `judge`) have these three.
+| `payment-preference` (ENSIP-31, a data record) | `0x0001000002012800`: native HBAR on Hedera testnet in ERC-7930 form |
+
+All six agents (`trend`, `meanrev`, `vol`, `echo`, `llm`, `judge`) have these four.
+
+## Edit rights
+
+Every name here is served by one resolver. On it, a right to edit one record (`grantSetterRoles`) is tied to the record's key, not to the name: whoever may set `agent-context` may set it on every agent's name. A right that covers one agent's name only needs that name on a resolver of its own.
 
 ## Endpoints
 
