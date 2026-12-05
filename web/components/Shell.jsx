@@ -6,12 +6,12 @@ import { useState } from "react";
 import { useLive, useTheme, useWallet } from "./Providers";
 import { explorer, short } from "../lib/chain";
 import { LIVE_COORDINATES } from "../lib/hederaDirect";
+import { ROUNDS } from "../lib/rounds";
 
 const NAV = [
-  { href: "/vault/", label: "Vault" },
-  { href: "/agents/", label: "Agents" },
-  { href: "/connect/", label: "Connect an agent" },
+  { href: "/", label: "Live round" },
   { href: "/lab/", label: "Lab" },
+  { href: "/vault/", label: "First proof" },
 ];
 
 function WalletButton() {
@@ -57,6 +57,8 @@ function WalletButton() {
 export function Shell({ children }) {
   const pathname = usePathname() || "/";
   const { theme, setTheme } = useTheme();
+  const { snap, loading, refresh, nowSec } = useLive();
+  const ageSec = snap?.fetchedAt ? Math.max(0, Math.floor((nowSec * 1000 - snap.fetchedAt) / 1000)) : null;
 
   return (
     <div className="shell">
@@ -75,7 +77,7 @@ export function Shell({ children }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`nav-link ${pathname.startsWith(item.href.replace(/\/$/, "")) ? "active" : ""}`}
+              className={`nav-link ${(item.href === "/" ? pathname === "/" : pathname.startsWith(item.href.replace(/\/$/, ""))) ? "active" : ""}`}
             >
               {item.label}
             </Link>
@@ -83,6 +85,19 @@ export function Shell({ children }) {
         </nav>
 
         <div className="topbar-right">
+          <span className="refresh-chip">
+            <span>{loading ? "reading…" : ageSec !== null ? `live · ${ageSec}s` : "offline"}</span>
+            <button
+              type="button"
+              className="refresh-btn"
+              title="Refresh Hedera Testnet state"
+              aria-label="Refresh Hedera Testnet state"
+              disabled={loading}
+              onClick={() => refresh()}
+            >
+              ↻
+            </button>
+          </span>
           <WalletButton />
           <button
             type="button"
@@ -97,17 +112,30 @@ export function Shell({ children }) {
 
       <main className="page">{children}</main>
 
-      <footer className="footer">
-        <span className="mono">Hedera Testnet · no real funds</span>
-        <span className="mono">
-          <a className="proof-link" href={explorer("contract", LIVE_COORDINATES.vaultAddress)} target="_blank" rel="noreferrer">
-            vault {short(LIVE_COORDINATES.vaultAddress)} ↗
-          </a>{" "}
-          ·{" "}
-          <a className="proof-link" href={explorer("topic", LIVE_COORDINATES.topicId)} target="_blank" rel="noreferrer">
-            HCS {LIVE_COORDINATES.topicId} ↗
-          </a>
-        </span>
+      <footer className="footer-wrap">
+        <div className="footer-top">
+          <span className="mono">Hedera Testnet · direct Mirror Node + RPC · no keys in browser</span>
+          <span className="mono">
+            <a className="proof-link" href={explorer("contract", ROUNDS.contractId)} target="_blank" rel="noreferrer">
+              contract {ROUNDS.contractId} ↗
+            </a>{" "}
+            ·{" "}
+            <a className="proof-link" href={explorer("topic", LIVE_COORDINATES.topicId)} target="_blank" rel="noreferrer">
+              HCS {LIVE_COORDINATES.topicId} ↗
+            </a>{" "}
+            ·{" "}
+            <a className="proof-link" href={LIVE_COORDINATES.erc8004CardPath} target="_blank" rel="noreferrer">
+              agent card ↗
+            </a>{" "}
+            ·{" "}
+            <a className="proof-link" href={LIVE_COORDINATES.githubUrl} target="_blank" rel="noreferrer">
+              GitHub ↗
+            </a>
+          </span>
+        </div>
+        <div className="mono">
+          verify locally: <span className="mono-ink">node scripts/verify-claims.js</span>
+        </div>
       </footer>
     </div>
   );
