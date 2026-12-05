@@ -62,7 +62,7 @@ async function main() {
     to: rows[rows.length - 1].t,
     rounds: rows.length,
     coinFlip: 0.75,
-    judge: "stand-in: the language model is not replayed; the basis rule takes the judge's seat, " + LEAD_SEC + " s before decide, capped at 15 points",
+    judge: "stand-in: the language model is not replayed; the basis rule takes the judge's seat, " + LEAD_SEC + " s before decide, capped at " + Math.round(rules.maxShift * 100) + " points",
     params: picked,
     judgeParams: judgePicked,
     scores: table,
