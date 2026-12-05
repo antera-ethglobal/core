@@ -16,6 +16,7 @@ const { createKeeper } = require("../src/rounds/keeper");
 const { reputationFor } = require("../src/rounds/identity");
 const { ROSTER, JUDGE } = require("../src/rounds/roster");
 const { fleetNames } = require("../src/rounds/fleetRoster");
+const { fleetStatus } = require("../src/rounds/fleetStatus");
 
 loadEnv();
 
@@ -70,7 +71,10 @@ async function main() {
   const nameOf = (address) => names.get(address.toLowerCase()) || `external-${address.slice(2, 8).toLowerCase()}`;
 
   const addressOf = (member) => (accounts[member.account] ? new ethers.Wallet(accounts[member.account].key).address : null);
-  const named = await fleetNames({ file: ENS_FILE, roster: [...ROSTER, JUDGE], addressOf, log });
+  const fleet = [...ROSTER, JUDGE];
+  const ensStatus = fleetStatus({ file: ENS_FILE, rounds, pruneBelow: BigInt(deployment.config.pruneBelow), roster: fleet, log });
+  await ensStatus.sync();
+  const named = await fleetNames({ file: ENS_FILE, roster: fleet, addressOf, log });
   const inFleet = (member) => named === null || named.has(member.name);
   const seated = ROSTER.filter((r) => {
     if (accounts[r.account]) return inFleet(r);
@@ -114,7 +118,10 @@ async function main() {
     rounds,
     nameOf,
     publish: (entry) => arenaBus.publish(stamped(entry)),
-    onOutcome: (entry, receipt) => reputation.onOutcome(stamped(entry), receipt),
+    onOutcome: (entry, receipt) => {
+      ensStatus.sync();
+      return reputation.onOutcome(stamped(entry), receipt);
+    },
     readRecent: (limit) => arenaBus.readMessages(limit, "desc"),
     contractId: deployment.roundsContractId,
     log,
