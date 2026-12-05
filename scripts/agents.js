@@ -16,7 +16,7 @@ const { createRecorder } = require("../src/rounds/recorder");
 const { createKeeper } = require("../src/rounds/keeper");
 const { reputationFor } = require("../src/rounds/identity");
 const { ROSTER, JUDGE } = require("../src/rounds/roster");
-const { fleetNames } = require("../src/rounds/fleetRoster");
+const { fleetNames, regrownSeats, FORECASTER_SEATS } = require("../src/rounds/fleetRoster");
 const { fleetStatus } = require("../src/rounds/fleetStatus");
 
 loadEnv();
@@ -81,7 +81,9 @@ async function main() {
 
   const addressOf = (member) => (accounts[member.account] ? new ethers.Wallet(accounts[member.account].key).address : null);
   const fleet = [...ROSTER, JUDGE];
-  const ensStatus = fleetStatus({ file: ENS_FILE, rounds, pruneBelow: BigInt(deployment.config.pruneBelow), roster: fleet, log });
+  const taken = fleet.map((member) => member.account);
+  const spare = Object.keys(accounts).filter((role) => !taken.includes(role)).map((name) => ({ name }));
+  const ensStatus = fleetStatus({ file: ENS_FILE, rounds, pruneBelow: BigInt(deployment.config.pruneBelow), roster: [...fleet, ...spare], log });
   await ensStatus.sync();
   const named = await fleetNames({ file: ENS_FILE, roster: fleet, addressOf, log });
   const inFleet = (member) => named === null || named.has(member.name);
@@ -104,6 +106,19 @@ async function main() {
       publish: publisher(r.name, bus),
     });
   });
+  for (const seat of await regrownSeats({ file: ENS_FILE, accounts, taken, room: FORECASTER_SEATS - agents.length, log })) {
+    const acct = accounts[seat.account];
+    agents.push(createAgent({
+      name: seat.name,
+      wallet: new ethers.Wallet(acct.key, provider),
+      rounds,
+      bondHbar: seat.bondHbar,
+      forecast: async (ctx) => seat.forecast(ctx),
+      weibarsPerUnit: net.weibarsPerUnit,
+      log,
+      publish: publisher(seat.name, busFor(acct)),
+    }));
+  }
   const judgeAcct = accounts[JUDGE.account];
   if (judgeAcct && inFleet(JUDGE)) {
     agents.push(createAggregator({
