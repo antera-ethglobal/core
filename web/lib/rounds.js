@@ -1,5 +1,6 @@
 import { brier } from "./rules";
 import { fetchFleet } from "./ens";
+import { syncClock } from "./clock";
 import { createPublicClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi } from "viem";
 
 const TINY = 1e8;
@@ -178,6 +179,11 @@ async function readMine(account, roundId) {
   };
 }
 
+const networkSec = () =>
+  fetch(`${ROUNDS.mirrorUrl}/blocks?limit=1&order=desc`)
+    .then((res) => res.json())
+    .then((body) => Number(body.blocks[0].timestamp.to));
+
 export async function fetchRoundsState(account) {
   const [status, config, addresses, spare, feed, blendSec, fleet] = await Promise.all([
     read("status"),
@@ -187,6 +193,7 @@ export async function fetchRoundsState(account) {
     client.readContract({ address: ROUNDS.feed, abi: FEED_ABI, functionName: "latestRoundData" }),
     read("blendSec"),
     fetchFleet(),
+    syncClock(networkSec),
   ]);
   const roundId = Number(status.roundId);
   const ids = Array.from({ length: Math.min(roundId, 8) }, (_, i) => roundId - i);

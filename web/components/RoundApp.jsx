@@ -9,6 +9,7 @@ import { RepBar } from "./viz/RepBar";
 import { Ticker } from "./viz/Ticker";
 import { PnlBars } from "./viz/PnlBars";
 import { VaultBar } from "./viz/VaultBar";
+import { nowSec } from "../lib/clock";
 import { explainChecks } from "../lib/ens";
 import { PHASES, ROUNDS, commitmentOf, encode, fetchRoundsState, hcsRecord, link, recoverProb, saltOf, scoreboard, secretMessage } from "../lib/rounds";
 
@@ -62,7 +63,7 @@ function stageOf(s, now) {
 function useRounds(account) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const [now, setNow] = useState(() => nowSec());
   const refresh = useCallback(async () => {
     try {
       setState(await fetchRoundsState(account));
@@ -77,7 +78,7 @@ function useRounds(account) {
     return () => clearInterval(id);
   }, [refresh]);
   useEffect(() => {
-    const id = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    const id = setInterval(() => setNow(nowSec()), 1000);
     return () => clearInterval(id);
   }, []);
   return { state, error, now };
@@ -214,9 +215,9 @@ function PlayPanel({ s, stage, account }) {
   else if (!account) body = <TxButton label="Connect wallet" onRun={connect} hint="Hedera Testnet is added to your wallet if it is missing." />;
   else if (stage.key === "asleep") body = <TxButton label="Start the next round" onRun={run("start")} hint="Opens a new round and books its steps on Hedera." />;
   else if (stage.key === "seal" && !me.sealed) body = <ForecastForm s={s} account={account} send={send} sign={sign} needsJoin={!me.joined} />;
-  else if (stage.key === "seal") body = <p>Sealed. Reveal opens in {clock(s.commitEnd - Math.floor(Date.now() / 1000))}. Leave this tab open and your wallet will be asked to reveal, or come back with the same wallet on any device.</p>;
+  else if (stage.key === "seal") body = <p>Sealed. Reveal opens in {clock(s.commitEnd - nowSec())}. Leave this tab open and your wallet will be asked to reveal, or come back with the same wallet on any device.</p>;
   else if (stage.key === "reveal" && me.sealed && !me.revealed)
-    body = <TxButton label="Reveal my forecast" onRun={reveal} hint={`Closes in ${clock(s.revealEnd - Math.floor(Date.now() / 1000))}. If you do not reveal, your bond goes to the vault.`} />;
+    body = <TxButton label="Reveal my forecast" onRun={reveal} hint={`Closes in ${clock(s.revealEnd - nowSec())}. If you do not reveal, your bond goes to the vault.`} />;
   else if (me.revealed) body = <p>Your forecast is in. Your result comes when Hedera settles the round, around {timeOf(resultAt(s))}.</p>;
   else body = <p>This round is past its sealing window. The next one opens when it settles, around {timeOf(resultAt(s))}.</p>;
   return (
