@@ -34,7 +34,7 @@ async function main() {
     const address = await registry.ownerOf(agentId);
     const context = agentContext({ label: agent.name, text: agent.text, contractId: rounds.roundsContractId, bondHbar: agent.bondHbar, registry7930: ens.agentRegistry7930, agentId });
     const result = await names.ensureAgent({ label: agent.name, address, agentId, context, consent: consents[agent.name] }, { dryRun });
-    const plan = [result.create && "create name", result.missing.length && `set ${result.missing.length} record(s)`].filter(Boolean).join(", ");
+    const plan = [result.missing.length && `set ${result.missing.length} record(s)`, result.create && "create name", result.repoint && "move to the agents' resolver"].filter(Boolean).join(", ");
     log(agent.name, `${result.name} -> ${address} #${agentId}: ${plan ? `${dryRun ? "would " : ""}${plan}` : "up to date"}`);
     for (const tx of result.sent) log(agent.name, `  ${tx.step} ${tx.hash}`);
     ens.agents[agent.name] = { name: result.name, agentId, address };

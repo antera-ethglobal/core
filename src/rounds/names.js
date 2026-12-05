@@ -1,12 +1,6 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const { execFileSync } = require("node:child_process");
 const { ethers } = require("ethers");
 const { normalizeEcdsaKey } = require("../config/env");
 
-const ROOT = path.join(__dirname, "..", "..");
-const WORK_DIR = path.join(ROOT, ".run", "ens-work");
-const DEFAULT_CLI = path.join(ROOT, ".run", "ens-cli", "node_modules", "@ensdomains", "cli", "dist", "ens.mjs");
 const DEFAULT_RPC = "https://ethereum-sepolia-rpc.publicnode.com";
 const SEPOLIA_CHAIN_ID = 11155111;
 const HEDERA_TESTNET_CHAIN_ID = 296;
@@ -14,6 +8,10 @@ const HEDERA_TESTNET_COIN_TYPE = 0x80000000 + HEDERA_TESTNET_CHAIN_ID;
 const CONTEXT_KEY = "agent-context";
 const PAYMENT_KEY = "payment-preference";
 const HBAR_ON_HEDERA_TESTNET = "0x0001000002012800";
+const NAME_VALID_SEC = 365 * 86_400;
+const RECORD_ROLES = (1n << 0n) | (1n << 4n) | (1n << 24n);
+const REGISTRAR_ROLE = 1n << 0n;
+const NAME_OWNER_ROLES = 0x1111100000000000000000000000000001111000n;
 
 const RESOLVER = new ethers.Interface([
   "function text(bytes32 node, string key) view returns (string)",
@@ -26,7 +24,21 @@ const SETTERS = new ethers.Interface([
   "function setData(bytes name, string key, bytes value)",
   "function multicall(bytes[] calls) returns (bytes[])",
 ]);
-const UNIVERSAL_ABI = ["function resolve(bytes name, bytes data) view returns (bytes, address)"];
+const RESOLVER_ABI = [
+  "function resolve(bytes name, bytes data) view returns (bytes)",
+  "function multicall(bytes[] calls) returns (bytes[])",
+  "function hasRootRoles(uint256 roleBitmap, address account) view returns (bool)",
+  "function grantRootRoles(uint256 roleBitmap, address account) returns (bool)",
+];
+const REGISTRY_ABI = [
+  "function findOwner(string label) view returns (address)",
+  "function findTokenId(string label) view returns (uint256)",
+  "function getResolver(string label) view returns (address)",
+  "function register(string label, address owner, address registry, address resolver, uint256 roleBitmap, uint64 expiry) returns (uint256)",
+  "function setResolver(uint256 anyId, address resolver)",
+  "function hasRootRoles(uint256 roleBitmap, address account) view returns (bool)",
+  "function grantRootRoles(uint256 roleBitmap, address account) returns (bool)",
+];
 const CONSENT_DOMAIN = { name: "ENS Name Owned Accounts", version: "1", chainId: SEPOLIA_CHAIN_ID };
 const CONSENT_TYPES = {
   Consent: [
@@ -92,38 +104,22 @@ async function sendCall(wallet, call) {
   return { hash: tx.hash, block: receipt.blockNumber, gasUsed: receipt.gasUsed.toString(), from: wallet.address, to: receipt.to };
 }
 
-function createNames({ deployment, wallet, cliPath = process.env.ENS_CLI || DEFAULT_CLI, rpcUrl = rpcUrlOf(process.env) }) {
-  const universal = new ethers.Contract(deployment.universalResolver, UNIVERSAL_ABI, wallet.provider);
+function createNames({ deployment, wallet }) {
+  const resolverAddress = deployment.fleetResolver || deployment.resolver;
+  const resolver = new ethers.Contract(resolverAddress, RESOLVER_ABI, wallet);
+  const registry = new ethers.Contract(deployment.subregistry, REGISTRY_ABI, wallet);
+  const suffix = `.${deployment.parent}`;
+  const labelOf = (name) => (name.endsWith(suffix) ? name.slice(0, -suffix.length) : name);
 
-  function cli(...args) {
-    if (!fs.existsSync(cliPath)) throw new Error(`ENS CLI not found at ${cliPath}; install it as docs/ens.md says`);
-    fs.mkdirSync(WORK_DIR, { recursive: true });
-    try {
-      return JSON.parse(
-        execFileSync(process.execPath, [cliPath, ...args, "--chain", "sepolia", "--json"], {
-          cwd: WORK_DIR,
-          env: { HOME: WORK_DIR, NO_UPDATE_NOTIFIER: "1", CI: "1", ETH_RPC_URL: rpcUrl },
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "pipe"],
-        }),
-      );
-    } catch (err) {
-      const raw = String(err.stdout || err.stderr || err.message);
-      const detail = raw.trim().startsWith("{") ? JSON.parse(raw).message || raw : raw;
-      throw new Error(`ens ${args.slice(0, 2).join(" ")} failed: ${detail.split("\n")[0].slice(0, 300)}`);
-    }
-  }
-
-  async function resolve(name, fn, args) {
-    const call = RESOLVER.encodeFunctionData(fn, [ethers.namehash(name), ...args]);
-    const [out] = await universal.resolve(dnsName(name), call, { enableCcipRead: true });
+  async function read(name, fn, args) {
+    const out = await resolver.resolve(dnsName(name), RESOLVER.encodeFunctionData(fn, [ethers.namehash(name), ...args]));
     return RESOLVER.decodeFunctionResult(fn, out)[0];
   }
 
-  const readText = (name, key) => resolve(name, "text", [key]);
-  const readData = (name, key) => resolve(name, "data", [key]);
-  const readAddress = async (name, coinType) => ethers.getAddress(ethers.hexlify(await resolve(name, "addr", [coinType])));
-  const exists = (name) => cli("whois", name).status === "REGISTERED";
+  const readText = (name, key) => read(name, "text", [key]);
+  const readData = (name, key) => read(name, "data", [key]);
+  const readAddress = async (name, coinType) => ethers.getAddress(ethers.hexlify(await read(name, "addr", [coinType])));
+  const exists = async (name) => (await registry.findOwner(labelOf(name))) !== ethers.ZeroAddress;
 
   async function matches(name, record) {
     try {
@@ -145,26 +141,45 @@ function createNames({ deployment, wallet, cliPath = process.env.ENS_CLI || DEFA
     ];
   }
 
-  async function ensureAgent({ label, address, agentId, context, consent }, { dryRun = false } = {}) {
-    const name = `${label}.${deployment.parent}`;
-    const create = !exists(name);
-    const missing = [];
-    for (const record of recordsFor(name, { address, agentId, context, consent })) {
-      if (create || !(await matches(name, record))) missing.push(record);
-    }
-    const sent = [];
-    if (!dryRun && create) {
-      const call = cli("subname", "create", name, "--owner", wallet.address, "--resolver", deployment.resolver);
-      sent.push({ step: "subname", ...(await sendCall(wallet, call)) });
-    }
-    if (!dryRun && missing.length) {
-      const data = SETTERS.encodeFunctionData("multicall", [missing.map((record) => setterFor(name, record))]);
-      sent.push({ step: "records", ...(await sendCall(wallet, { to: deployment.resolver, data })) });
-    }
-    return { name, create, missing: missing.map((r) => r.key || `address:${r.coinType}`), sent };
+  async function mined(step, pending) {
+    const tx = await pending;
+    const receipt = await tx.wait();
+    return { step, hash: tx.hash, block: receipt.blockNumber };
   }
 
-  return { ensureAgent, exists, readText, readAddress, readData };
+  async function ensureAgent({ label, address, agentId, context, consent }, { dryRun = false } = {}) {
+    const name = `${label}${suffix}`;
+    const create = !(await exists(name));
+    const repoint = !create && (await registry.getResolver(label)) !== resolverAddress;
+    const missing = [];
+    for (const record of recordsFor(name, { address, agentId, context, consent })) {
+      if (!(await matches(name, record))) missing.push(record);
+    }
+    const sent = [];
+    if (!dryRun && missing.length) sent.push(await mined("records", resolver.multicall(missing.map((record) => setterFor(name, record)))));
+    if (!dryRun && create) {
+      const expiry = Math.floor(Date.now() / 1000) + NAME_VALID_SEC;
+      sent.push(await mined("subname", registry.register(label, wallet.address, ethers.ZeroAddress, resolverAddress, NAME_OWNER_ROLES, expiry)));
+    }
+    if (!dryRun && repoint) sent.push(await mined("resolver", registry.setResolver(await registry.findTokenId(label), resolverAddress)));
+    return { name, create, repoint, missing: missing.map((r) => r.key || `address:${r.coinType}`), sent };
+  }
+
+  async function delegate(account, { dryRun = false } = {}) {
+    if (resolverAddress === deployment.resolver) throw new Error("the agents share the parent's resolver; set fleetResolver in the deployment first");
+    const grants = [
+      { step: "records on the agents' resolver", contract: resolver, roles: RECORD_ROLES },
+      { step: "subnames under the parent", contract: registry, roles: REGISTRAR_ROLE },
+    ];
+    const sent = [];
+    for (const grant of grants) {
+      if (await grant.contract.hasRootRoles(grant.roles, account)) continue;
+      sent.push(dryRun ? { step: grant.step } : await mined(grant.step, grant.contract.grantRootRoles(grant.roles, account)));
+    }
+    return sent;
+  }
+
+  return { ensureAgent, delegate, exists, readText, readAddress, readData };
 }
 
 module.exports = {
