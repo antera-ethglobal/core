@@ -1,3 +1,4 @@
+import { brier } from "./rules";
 import { createPublicClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi } from "viem";
 
 const TINY = 1e8;
@@ -11,6 +12,10 @@ export const ROUNDS = {
   mirrorUrl: process.env.NEXT_PUBLIC_MIRROR_NODE_URL || "https://testnet.mirrornode.hedera.com/api/v1",
   explorer: "https://hashscan.io/testnet",
   feed: "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a",
+  decisionFeedId: "0.0.11748695",
+  identityRegistryId: "0.0.7919997",
+  reputationRegistryId: "0.0.7919998",
+  identities: { trend: 375, meanrev: 376, vol: 377, echo: 378, llm: 379, judge: 380 },
   names: {
     "0x99fa24b8743f19727d0da62c86e314242cce61f6": "trend",
     "0xc7926560810538ac589cdba90d67f166aba473ba": "meanrev",
@@ -45,7 +50,10 @@ const ABI = parseAbi([
   "function withdraw(uint256)",
 ]);
 
-const FEED_ABI = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"]);
+const FEED_ABI = parseAbi([
+  "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
+  "function getRoundData(uint80) view returns (uint80, int256, uint256, uint256, uint80)",
+]);
 
 const client = createPublicClient({ transport: http(ROUNDS.rpcUrl) });
 const read = (functionName, args = []) => client.readContract({ address: ROUNDS.address, abi: ABI, functionName, args });
@@ -53,6 +61,7 @@ const read = (functionName, args = []) => client.readContract({ address: ROUNDS.
 export const hbar = (tiny) => Number(tiny) / TINY;
 export const nameOf = (addr) => ROUNDS.names[addr.toLowerCase()] || `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 export const link = (kind, id) => `${ROUNDS.explorer}/${kind}/${id}`;
+export const hcsRecord = (sequence) => `${ROUNDS.mirrorUrl}/topics/${ROUNDS.topicId}/messages/${sequence}`;
 export const encode = (functionName, args = []) => encodeFunctionData({ abi: ABI, functionName, args });
 
 export function commitmentOf(roundId, agent, probBps, salt) {
@@ -64,9 +73,37 @@ export function commitmentOf(roundId, agent, probBps, salt) {
   );
 }
 
-export function randomSalt() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+export const secretMessage = (roundId) => `Zoebius forecast secret\ncontract ${ROUNDS.contractId}\nround ${roundId}`;
+export const saltOf = (signature) => keccak256(signature);
+
+export function recoverProb(roundId, agent, salt, commitHash) {
+  for (let p = 1_000; p <= 9_000; p += 1) {
+    if (commitmentOf(roundId, agent, p, salt) === commitHash) return p;
+  }
+  return null;
+}
+
+const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+export function scoreboard(rounds) {
+  const settled = rounds.filter((r) => r.phase === 3 && r.blend);
+  const judged = settled.filter((r) => r.blend.judge !== null);
+  return {
+    rounds: settled.length,
+    crowd: mean(settled.map((r) => brier(r.blend.crowd, r.up))),
+    final: mean(settled.map((r) => brier(r.consensus, r.up))),
+    judgedRounds: judged.length,
+    judgeOnJudged: mean(judged.map((r) => brier(r.blend.judge, r.up))),
+    crowdOnJudged: mean(judged.map((r) => brier(r.blend.crowd, r.up))),
+    vaultVsHold: settled.reduce((a, r) => a + r.pnl, 0),
+  };
+}
+
+export async function fetchPriceHistory(count = 40) {
+  const feed = (functionName, args = []) => client.readContract({ address: ROUNDS.feed, abi: FEED_ABI, functionName, args });
+  const latest = await feed("latestRoundData");
+  const rows = await Promise.all(Array.from({ length: count }, (_, i) => feed("getRoundData", [latest[0] - BigInt(i)]).catch(() => null)));
+  return rows.filter(Boolean).map((r) => ({ t: Number(r[3]), price: Number(r[1]) / 1e8 })).reverse();
 }
 
 async function readRound(id) {
@@ -103,9 +140,9 @@ async function readTopic() {
         if (e.kind === "blend" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: e.reason, model: e.model, discount: e.discount, at: m.consensus_timestamp });
       } catch {}
     }
-    return { reasons, records };
+    return { reasons, records, count: Number(messages[0]?.sequence_number || 0) };
   } catch {
-    return { reasons: new Map(), records: new Map() };
+    return { reasons: new Map(), records: new Map(), count: 0 };
   }
 }
 
@@ -157,7 +194,7 @@ export async function fetchRoundsState(account) {
   ]);
   const roundId = Number(status.roundId);
   const ids = Array.from({ length: Math.min(roundId, 8) }, (_, i) => roundId - i);
-  const [rounds, agents, mine, { reasons, records }] = await Promise.all([
+  const [rounds, agents, mine, { reasons, records, count }] = await Promise.all([
     Promise.all(ids.map(readRound)),
     readAgents(roundId, addresses),
     readMine(account, roundId),
@@ -167,6 +204,7 @@ export async function fetchRoundsState(account) {
   for (const a of agents) a.reason = reasons.get(`${roundId}:${a.address.toLowerCase()}`) || null;
   return {
     roundId,
+    hcsCount: count,
     phase: Number(status.phase),
     commitEnd: Number(status.commitEnd),
     revealEnd: Number(status.revealEnd),
