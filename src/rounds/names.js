@@ -11,16 +11,30 @@ const DEFAULT_RPC = "https://ethereum-sepolia-rpc.publicnode.com";
 const SEPOLIA_CHAIN_ID = 11155111;
 const HEDERA_TESTNET_COIN_TYPE = 0x80000000 + 296;
 const CONTEXT_KEY = "agent-context";
-const READ_RETRIES = 6;
-const READ_RETRY_MS = 4_000;
+const PAYMENT_KEY = "payment-preference";
+const HBAR_ON_HEDERA_TESTNET = "0x0001000002012800";
 
 const RESOLVER = new ethers.Interface([
   "function text(bytes32 node, string key) view returns (string)",
   "function addr(bytes32 node, uint256 coinType) view returns (bytes)",
+  "function data(bytes32 node, string key) view returns (bytes)",
+]);
+const SETTERS = new ethers.Interface([
+  "function setText(bytes name, string key, string value)",
+  "function setAddress(bytes name, uint256 coinType, bytes addressBytes)",
+  "function setData(bytes name, string key, bytes value)",
+  "function multicall(bytes[] calls) returns (bytes[])",
 ]);
 const UNIVERSAL_ABI = ["function resolve(bytes name, bytes data) view returns (bytes, address)"];
 
 const registrationKey = (registry7930, agentId) => `agent-registration[${registry7930}][${agentId}]`;
+const dnsName = (name) => ethers.dnsEncode(name, 255);
+
+function setterFor(name, record) {
+  if (record.type === "text") return SETTERS.encodeFunctionData("setText", [dnsName(name), record.key, record.value]);
+  if (record.type === "data") return SETTERS.encodeFunctionData("setData", [dnsName(name), record.key, record.value]);
+  return SETTERS.encodeFunctionData("setAddress", [dnsName(name), record.coinType, record.address]);
+}
 const rpcUrlOf = (env) => env.SEPOLIA_RPC_URL || DEFAULT_RPC;
 
 function sepoliaWallet(env = process.env) {
@@ -60,31 +74,22 @@ function createNames({ deployment, wallet, cliPath = process.env.ENS_CLI || DEFA
 
   async function resolve(name, fn, args) {
     const call = RESOLVER.encodeFunctionData(fn, [ethers.namehash(name), ...args]);
-    const [out] = await universal.resolve(ethers.dnsEncode(name, 255), call, { enableCcipRead: true });
+    const [out] = await universal.resolve(dnsName(name), call, { enableCcipRead: true });
     return RESOLVER.decodeFunctionResult(fn, out)[0];
   }
 
   const readText = (name, key) => resolve(name, "text", [key]);
+  const readData = (name, key) => resolve(name, "data", [key]);
   const readAddress = async (name, coinType) => ethers.getAddress(ethers.hexlify(await resolve(name, "addr", [coinType])));
   const exists = (name) => cli("whois", name).status === "REGISTERED";
 
   async function matches(name, record) {
     try {
       if (record.type === "text") return (await readText(name, record.key)) === record.value;
+      if (record.type === "data") return ethers.hexlify(await readData(name, record.key)) === record.value.toLowerCase();
       return (await readAddress(name, record.coinType)) === ethers.getAddress(record.address);
     } catch {
       return false;
-    }
-  }
-
-  async function afterWrite(build) {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return build();
-      } catch (err) {
-        if (attempt === READ_RETRIES) throw err;
-        await new Promise((r) => setTimeout(r, READ_RETRY_MS));
-      }
     }
   }
 
@@ -93,6 +98,7 @@ function createNames({ deployment, wallet, cliPath = process.env.ENS_CLI || DEFA
       { type: "address", coinType: HEDERA_TESTNET_COIN_TYPE, address },
       { type: "text", key: CONTEXT_KEY, value: context },
       { type: "text", key: registrationKey(deployment.agentRegistry7930, agentId), value: "1" },
+      { type: "data", key: PAYMENT_KEY, value: HBAR_ON_HEDERA_TESTNET },
     ];
   }
 
@@ -104,15 +110,18 @@ function createNames({ deployment, wallet, cliPath = process.env.ENS_CLI || DEFA
       if (create || !(await matches(name, record))) missing.push(record);
     }
     const sent = [];
-    if (!dryRun && create) sent.push({ step: "subname", ...(await sendCall(wallet, cli("subname", "create", name, "--owner", wallet.address))) });
+    if (!dryRun && create) {
+      const call = cli("subname", "create", name, "--owner", wallet.address, "--resolver", deployment.resolver);
+      sent.push({ step: "subname", ...(await sendCall(wallet, call)) });
+    }
     if (!dryRun && missing.length) {
-      const call = await afterWrite(() => cli("set", "batch", name, "--data", JSON.stringify(missing)));
-      sent.push({ step: "records", ...(await sendCall(wallet, call)) });
+      const data = SETTERS.encodeFunctionData("multicall", [missing.map((record) => setterFor(name, record))]);
+      sent.push({ step: "records", ...(await sendCall(wallet, { to: deployment.resolver, data })) });
     }
     return { name, create, missing: missing.map((r) => r.key || `address:${r.coinType}`), sent };
   }
 
-  return { ensureAgent, exists, readText, readAddress };
+  return { ensureAgent, exists, readText, readAddress, readData };
 }
 
-module.exports = { createNames, sepoliaWallet, sendCall, registrationKey, HEDERA_TESTNET_COIN_TYPE, CONTEXT_KEY };
+module.exports = { createNames, sepoliaWallet, sendCall, registrationKey, HEDERA_TESTNET_COIN_TYPE, CONTEXT_KEY, PAYMENT_KEY, HBAR_ON_HEDERA_TESTNET };
