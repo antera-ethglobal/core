@@ -9,7 +9,8 @@ const WORK_DIR = path.join(ROOT, ".run", "ens-work");
 const DEFAULT_CLI = path.join(ROOT, ".run", "ens-cli", "node_modules", "@ensdomains", "cli", "dist", "ens.mjs");
 const DEFAULT_RPC = "https://ethereum-sepolia-rpc.publicnode.com";
 const SEPOLIA_CHAIN_ID = 11155111;
-const HEDERA_TESTNET_COIN_TYPE = 0x80000000 + 296;
+const HEDERA_TESTNET_CHAIN_ID = 296;
+const HEDERA_TESTNET_COIN_TYPE = 0x80000000 + HEDERA_TESTNET_CHAIN_ID;
 const CONTEXT_KEY = "agent-context";
 const PAYMENT_KEY = "payment-preference";
 const HBAR_ON_HEDERA_TESTNET = "0x0001000002012800";
@@ -26,6 +27,15 @@ const SETTERS = new ethers.Interface([
   "function multicall(bytes[] calls) returns (bytes[])",
 ]);
 const UNIVERSAL_ABI = ["function resolve(bytes name, bytes data) view returns (bytes, address)"];
+const CONSENT_DOMAIN = { name: "ENS Name Owned Accounts", version: "1", chainId: SEPOLIA_CHAIN_ID };
+const CONSENT_TYPES = {
+  Consent: [
+    { name: "node", type: "bytes32" },
+    { name: "accountChainId", type: "uint256" },
+    { name: "account", type: "address" },
+    { name: "expiresAt", type: "uint256" },
+  ],
+};
 
 const registrationKey = (registry7930, agentId) => `agent-registration[${registry7930}][${agentId}]`;
 const dnsName = (name) => ethers.dnsEncode(name, 255);
@@ -36,6 +46,27 @@ function setterFor(name, record) {
   return SETTERS.encodeFunctionData("setAddress", [dnsName(name), record.coinType, record.address]);
 }
 const rpcUrlOf = (env) => env.SEPOLIA_RPC_URL || DEFAULT_RPC;
+const consentMessage = (name, account, expiresAt) => ({ node: ethers.namehash(name), accountChainId: HEDERA_TESTNET_CHAIN_ID, account, expiresAt });
+
+async function signConsent(agentWallet, name, expiresAt) {
+  const signature = await agentWallet.signTypedData(CONSENT_DOMAIN, CONSENT_TYPES, consentMessage(name, agentWallet.address, expiresAt));
+  return { name, account: agentWallet.address, expiresAt, signature };
+}
+
+function consentSigner(consent) {
+  return ethers.verifyTypedData(CONSENT_DOMAIN, CONSENT_TYPES, consentMessage(consent.name, consent.account, consent.expiresAt), consent.signature);
+}
+
+function consentRecords(name, address, consent, now = Math.floor(Date.now() / 1000)) {
+  const account = ethers.getAddress(address);
+  if (consent.name !== name || consentSigner(consent) !== account) throw new Error(`the consent for ${name} is not signed by ${account}`);
+  if (consent.expiresAt <= now) throw new Error(`the consent for ${name} has expired`);
+  const coder = ethers.AbiCoder.defaultAbiCoder();
+  return [
+    { type: "data", key: `accounts[${HEDERA_TESTNET_CHAIN_ID}]`, value: coder.encode(["address"], [account]) },
+    { type: "data", key: `accounts[${HEDERA_TESTNET_CHAIN_ID}][${account.toLowerCase()}]`, value: coder.encode(["uint256", "bytes"], [consent.expiresAt, consent.signature]) },
+  ];
+}
 
 function sepoliaWallet(env = process.env) {
   const key = normalizeEcdsaKey(env.SEPOLIA_OPERATOR_KEY);
@@ -93,20 +124,21 @@ function createNames({ deployment, wallet, cliPath = process.env.ENS_CLI || DEFA
     }
   }
 
-  function recordsFor({ address, agentId, context }) {
+  function recordsFor(name, { address, agentId, context, consent }) {
     return [
       { type: "address", coinType: HEDERA_TESTNET_COIN_TYPE, address },
       { type: "text", key: CONTEXT_KEY, value: context },
       { type: "text", key: registrationKey(deployment.agentRegistry7930, agentId), value: "1" },
       { type: "data", key: PAYMENT_KEY, value: HBAR_ON_HEDERA_TESTNET },
+      ...(consent ? consentRecords(name, address, consent) : []),
     ];
   }
 
-  async function ensureAgent({ label, address, agentId, context }, { dryRun = false } = {}) {
+  async function ensureAgent({ label, address, agentId, context, consent }, { dryRun = false } = {}) {
     const name = `${label}.${deployment.parent}`;
     const create = !exists(name);
     const missing = [];
-    for (const record of recordsFor({ address, agentId, context })) {
+    for (const record of recordsFor(name, { address, agentId, context, consent })) {
       if (create || !(await matches(name, record))) missing.push(record);
     }
     const sent = [];
@@ -124,4 +156,17 @@ function createNames({ deployment, wallet, cliPath = process.env.ENS_CLI || DEFA
   return { ensureAgent, exists, readText, readAddress, readData };
 }
 
-module.exports = { createNames, sepoliaWallet, sendCall, registrationKey, HEDERA_TESTNET_COIN_TYPE, CONTEXT_KEY, PAYMENT_KEY, HBAR_ON_HEDERA_TESTNET };
+module.exports = {
+  createNames,
+  sepoliaWallet,
+  sendCall,
+  registrationKey,
+  signConsent,
+  consentSigner,
+  consentRecords,
+  HEDERA_TESTNET_CHAIN_ID,
+  HEDERA_TESTNET_COIN_TYPE,
+  CONTEXT_KEY,
+  PAYMENT_KEY,
+  HBAR_ON_HEDERA_TESTNET,
+};
