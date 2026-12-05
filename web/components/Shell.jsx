@@ -10,6 +10,7 @@ import { ROUNDS } from "../lib/rounds";
 
 const NAV = [
   { href: "/", label: "Live round" },
+  { href: "/fleet/", label: "Agents" },
   { href: "/build/", label: "Build an agent" },
   { href: "/mock/", label: "Simulation" },
 ];

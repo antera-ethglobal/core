@@ -9,7 +9,7 @@ import { RepBar } from "./viz/RepBar";
 import { Ticker } from "./viz/Ticker";
 import { PnlBars } from "./viz/PnlBars";
 import { VaultBar } from "./viz/VaultBar";
-import { ensLink, explainChecks } from "../lib/ens";
+import { explainChecks } from "../lib/ens";
 import { PHASES, ROUNDS, commitmentOf, encode, fetchRoundsState, hcsRecord, link, recoverProb, saltOf, scoreboard, secretMessage } from "../lib/rounds";
 
 const STAGES = [
@@ -275,7 +275,7 @@ function AgentsTable({ s }) {
           <span>
             {a.ens ? (
               <>
-                <a className="proof-link" href={ensLink(a.ens.name)} target="_blank" rel="noreferrer">{a.ens.name}</a>
+                <a className="proof-link" href={`/fleet/?name=${a.ens.label}`}>{a.ens.name}</a>
                 <span className="mono" style={{ display: "block" }}>
                   <VerifyBadge ok={a.ens.verified} label={a.ens.verified ? "verified" : "not verified"} tip={explainChecks(a.ens)} />
                   {a.ens.status && a.ens.status !== "active" ? <> · {a.ens.status} on ENS</> : null}
