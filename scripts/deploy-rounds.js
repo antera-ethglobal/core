@@ -86,7 +86,7 @@ async function main() {
     hedgeToken: net.hedgeTokenId,
     priceOracle: net.priceOracle,
     dexRouter: net.dexRouterId,
-    topicId: "0.0.11724547",
+    topicId: fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")).topicId || null : null,
     blendSec: BLEND_SEC,
     maxShiftBps: MAX_SHIFT_BPS,
     aggregator,
