@@ -8,6 +8,7 @@ const HEDERA_TESTNET_COIN_TYPE = 0x80000000 + HEDERA_TESTNET_CHAIN_ID;
 const CONTEXT_KEY = "agent-context";
 const PAYMENT_KEY = "payment-preference";
 const WEB_ENDPOINT_KEY = "agent-endpoint[web]";
+const X402_ENDPOINT_KEY = "agent-endpoint[x402]";
 const HBAR_ON_HEDERA_TESTNET = "0x0001000002012800";
 const NAME_VALID_SEC = 365 * 86_400;
 const STATUS_CONFIRMATIONS = 2;
@@ -66,6 +67,10 @@ function agentContext({ label, text, contractId, bondHbar, registry7930, agentId
     registration: registrationKey(registry7930, agentId),
     status,
   });
+}
+
+function serviceContext({ label, text, sells, priceHbar }) {
+  return JSON.stringify({ name: label, kind: "service", description: text, sells, priceHbar, pay: "x402 exact, native HBAR on hedera:testnet", status: "active" });
 }
 
 function withStatus(context, status) {
@@ -191,6 +196,28 @@ function createNames({ deployment, wallet }) {
     return { name, create, repoint, missing: missing.map((r) => r.key || `address:${r.coinType}`), sent };
   }
 
+  async function ensureService({ label, address, context, endpoint }, { dryRun = false } = {}) {
+    const name = `${label}${suffix}`;
+    const create = !(await exists(name));
+    const records = [
+      { type: "address", coinType: HEDERA_TESTNET_COIN_TYPE, address },
+      { type: "text", key: CONTEXT_KEY, value: context },
+      { type: "data", key: PAYMENT_KEY, value: HBAR_ON_HEDERA_TESTNET },
+      { type: "text", key: X402_ENDPOINT_KEY, value: endpoint },
+    ];
+    const missing = [];
+    for (const record of records) {
+      if (!(await matches(name, record))) missing.push(record);
+    }
+    const sent = [];
+    if (!dryRun && missing.length) sent.push(await mined("records", resolver.multicall(missing.map((record) => setterFor(name, record)))));
+    if (!dryRun && create) {
+      const expiry = Math.floor(Date.now() / 1000) + NAME_VALID_SEC;
+      sent.push(await mined("subname", registry.register(label, wallet.address, ethers.ZeroAddress, resolverAddress, NAME_OWNER_ROLES, expiry)));
+    }
+    return { name, create, missing: missing.map((r) => r.key || `address:${r.coinType}`), sent };
+  }
+
   async function delegate(account, { dryRun = false } = {}) {
     if (resolverAddress === deployment.resolver) throw new Error("the agents share the parent's resolver; set fleetResolver in the deployment first");
     const grants = [
@@ -205,7 +232,7 @@ function createNames({ deployment, wallet }) {
     return sent;
   }
 
-  return { ensureAgent, setStatus, delegate, exists, readText, readAddress, readData };
+  return { ensureAgent, ensureService, setStatus, delegate, exists, readText, readAddress, readData };
 }
 
 module.exports = {
@@ -225,4 +252,6 @@ module.exports = {
   CONTEXT_KEY,
   PAYMENT_KEY,
   HBAR_ON_HEDERA_TESTNET,
+  X402_ENDPOINT_KEY,
+  serviceContext,
 };
