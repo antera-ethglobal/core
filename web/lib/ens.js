@@ -7,6 +7,7 @@ const HEDERA_TESTNET_COIN_TYPE = BigInt(0x80000000 + HEDERA_TESTNET_CHAIN_ID);
 const ZERO = "0x0000000000000000000000000000000000000000";
 const LOG_SPAN = 40_000n;
 const CACHE_MS = 60_000;
+const RETRY_MS = 5_000;
 
 export const ENS = {
   parent: process.env.NEXT_PUBLIC_ENS_PARENT || "antera.eth",
@@ -158,15 +159,22 @@ async function readFleet() {
 }
 
 let cached = { at: 0, fleet: [] };
+let pending = null;
 
-export async function fetchFleet() {
-  if (Date.now() - cached.at < CACHE_MS) return cached.fleet;
-  try {
-    cached = { at: Date.now(), fleet: await readFleet() };
-  } catch {
-    cached = { at: Date.now() - CACHE_MS / 2, fleet: cached.fleet };
-  }
-  return cached.fleet;
+const readNow = () => readFleet().then((fleet) => ({ at: Date.now(), fleet }));
+const keepLast = () => ({ at: Date.now() - CACHE_MS + RETRY_MS, fleet: cached.fleet });
+
+export function fetchFleet() {
+  if (Date.now() - cached.at < CACHE_MS) return Promise.resolve(cached.fleet);
+  pending ||= readNow()
+    .catch(readNow)
+    .catch(keepLast)
+    .then((next) => {
+      cached = next;
+      pending = null;
+      return next.fleet;
+    });
+  return pending;
 }
 
 export const checkList = (agent) => [

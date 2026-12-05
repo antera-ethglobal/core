@@ -8,6 +8,8 @@ import { RepBar } from "./viz/RepBar";
 import { ENS, checkList, ensLink, explainChecks, fetchFleet } from "../lib/ens";
 import { ROUNDS, fetchRoundsState, link } from "../lib/rounds";
 
+const REFRESH_MS = 60_000;
+const RETRY_MS = 5_000;
 const day = (t) => new Date(t * 1000).toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" });
 const contractOf = (plays) => (plays || "").split(":").pop();
 const pct = (p) => `${Math.round(p * 100)}%`;
@@ -16,11 +18,17 @@ function useFleet() {
   const [state, setState] = useState({ fleet: null, playing: new Map() });
   useEffect(() => {
     let live = true;
-    Promise.all([fetchFleet(), fetchRoundsState().catch(() => null)]).then(([fleet, rounds]) => {
-      if (live) setState({ fleet, playing: new Map((rounds?.agents || []).map((a) => [a.address.toLowerCase(), a])) });
-    });
+    let timer = null;
+    const load = () =>
+      Promise.all([fetchFleet(), fetchRoundsState().catch(() => null)]).then(([fleet, rounds]) => {
+        if (!live) return;
+        setState({ fleet, playing: new Map((rounds?.agents || []).map((a) => [a.address.toLowerCase(), a])) });
+        timer = setTimeout(load, fleet.length ? REFRESH_MS : RETRY_MS);
+      });
+    load();
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, []);
   return state;
