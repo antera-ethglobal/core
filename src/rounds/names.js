@@ -94,10 +94,14 @@ function consentRecords(name, address, consent, now = Math.floor(Date.now() / 10
   ];
 }
 
+function sepoliaProvider(env = process.env) {
+  return new ethers.JsonRpcProvider(rpcUrlOf(env), SEPOLIA_CHAIN_ID, { staticNetwork: true, batchMaxCount: 1 });
+}
+
 function sepoliaWallet(env = process.env) {
   const key = normalizeEcdsaKey(env.SEPOLIA_OPERATOR_KEY);
   if (!key) throw new Error("set SEPOLIA_OPERATOR_KEY in .env");
-  return new ethers.Wallet(key, new ethers.JsonRpcProvider(rpcUrlOf(env), SEPOLIA_CHAIN_ID, { staticNetwork: true, batchMaxCount: 1 }));
+  return new ethers.Wallet(key, sepoliaProvider(env));
 }
 
 async function sendCall(wallet, call) {
@@ -188,6 +192,7 @@ function createNames({ deployment, wallet }) {
 
 module.exports = {
   createNames,
+  sepoliaProvider,
   sepoliaWallet,
   sendCall,
   registrationKey,
