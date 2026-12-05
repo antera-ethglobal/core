@@ -6,6 +6,7 @@ const { getNetworkConfig } = require("../src/config/networks");
 const { createHederaAuditBus } = require("../src/adapters/hedera/auditBus");
 const baseForecasters = require("../src/rounds/forecasters");
 const { basis } = require("../src/rounds/basis");
+const { paidForecaster, paidQuoteFromEnv } = require("../src/rounds/paidQuote");
 const { createLlmClient } = require("../src/rounds/llmClient");
 const { createLlmForecaster } = require("../src/rounds/llmForecaster");
 const { createAggregator } = require("../src/rounds/aggregator");
@@ -29,7 +30,10 @@ const ENS_FILE = path.join(ROOT, "deployments", "sepolia-ens.json");
 
 const log = (who, msg) => console.log(`${new Date().toISOString().slice(11, 19)} ${who.padEnd(8)} ${msg}`);
 
+const paidData = paidQuoteFromEnv({ root: ROOT, log });
+
 function forecastFor(name, llm) {
+  if (name === "basis" && paidData) return paidForecaster(forecasters.basis, paidData);
   if (name !== "llm") return async (ctx) => forecasters[name](ctx);
   let warned = false;
   return async (ctx) => {
@@ -143,7 +147,7 @@ async function main() {
       const prices = prints.map((p) => p.price);
       const market = await marketAt(prints, now).catch((err) => log("market", err.message) ?? null);
       const last = status.roundId > 1n ? await rounds.getRound(status.roundId - 1n) : null;
-      const context = { prices, market, horizonMin, lastConsensusBps: last && Number(last.phase) === PHASE.Settled ? Number(last.consensusBps) : 0 };
+      const context = { prices, prints, now, roundId: Number(status.roundId), market, horizonMin, lastConsensusBps: last && Number(last.phase) === PHASE.Settled ? Number(last.consensusBps) : 0 };
       await recorder.tick(status).catch((err) => log("arena", `hcs record failed: ${err.shortMessage || err.message}`));
       for (const agent of agents) {
         await agent.tick(status, Math.floor(Date.now() / 1000), context).catch((err) => log(agent.name, `error: ${err.shortMessage || err.message}`));

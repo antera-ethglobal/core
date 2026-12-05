@@ -47,7 +47,7 @@ function createAgent({ name, wallet, rounds, bondHbar, forecast, weibarsPerUnit,
     const prob = known ? known.probBps : await recoverProb(rounds, status.roundId, address, salt, entry.commitHash);
     if (prob === null) return log(name, `cannot recover forecast for r${status.roundId}`);
     await send(`reveal r${status.roundId} ${prob / 100}%`, contract.reveal(prob, salt, { gasLimit: GAS.reveal }));
-    if (known) await publish({ kind: "forecast", round: Number(status.roundId), agent: name, address, probBps: prob, rationale: known.rationale, model: known.model || null });
+    if (known) await publish({ kind: "forecast", round: Number(status.roundId), agent: name, address, probBps: prob, rationale: known.rationale, model: known.model || null, ...(known.paid ? { paid: known.paid } : {}) });
   }
 
   async function tick(status, now, context) {
