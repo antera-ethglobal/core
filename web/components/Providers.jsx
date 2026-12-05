@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { LIVE_COORDINATES, fetchLiveChainSnapshot } from "../lib/hederaDirect";
+import { stringToHex } from "viem";
 import { fetchVaultExtras, hbarToWeiHex, waitForReceipt } from "../lib/chain";
 
 const LiveContext = createContext(null);
@@ -112,8 +113,17 @@ function WalletProvider({ children }) {
     [account, chainOk, connect, ensureChain],
   );
 
+  const sign = useCallback(
+    async (message) => {
+      if (!account) await connect();
+      const from = account || (await window.ethereum.request({ method: "eth_accounts" }))[0];
+      return window.ethereum.request({ method: "personal_sign", params: [stringToHex(message), from] });
+    },
+    [account, connect],
+  );
+
   return (
-    <WalletContext.Provider value={{ account, chainOk, available, connect, send }}>
+    <WalletContext.Provider value={{ account, chainOk, available, connect, send, sign }}>
       {children}
     </WalletContext.Provider>
   );
