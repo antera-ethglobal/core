@@ -1,4 +1,5 @@
 const TIMEOUT_MS = 20_000;
+const ANTHROPIC_MODEL = "claude-opus-5-5";
 
 async function postJson(label, url, headers, body) {
   const res = await fetch(url, {
@@ -14,10 +15,10 @@ async function postJson(label, url, headers, body) {
 const PROVIDERS = [
   {
     env: "ANTHROPIC_API_KEY",
-    model: "claude-haiku-5-5",
+    model: ANTHROPIC_MODEL,
     call: async (key, prompt) => {
-      const headers = { "x-api-key": key, "anthropic-version": "2023-06-01" };
-      const body = { model: "claude-haiku-5-5", max_tokens: 4000, messages: [{ role: "user", content: prompt }] };
+      const headers = { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-beta": "server-side-fallback-2026-07-01" };
+      const body = { model: ANTHROPIC_MODEL, max_tokens: 4000, output_config: { effort: "medium" }, fallbacks: "default", messages: [{ role: "user", content: prompt }] };
       return (await postJson("anthropic", "https://api.anthropic.com/v1/messages", headers, body)).content?.find((c) => c.type === "text")?.text || "";
     },
   },
