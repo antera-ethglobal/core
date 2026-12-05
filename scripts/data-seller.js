@@ -12,7 +12,7 @@ const log = (msg) => console.log(`${new Date().toISOString().slice(11, 19)} sell
 function sellerAccount(env) {
   const operator = resolveOperator("testnet", env);
   const id = (env.DATA_SELLER_ACCOUNT || "").trim() || operator?.id;
-  const key = normalizeEcdsaKey(env.DATA_SELLER_KEY) || (id === operator?.id ? operator.key : null);
+  const key = normalizeEcdsaKey(env.DATA_SELLER_KEY) || (operator && id === operator.id ? operator.key : null);
   if (!id || !key) throw new Error("set DATA_SELLER_ACCOUNT and DATA_SELLER_KEY, or HEDERA_TESTNET_ID and HEDERA_TESTNET_KEY, in .env");
   return { id, key };
 }
