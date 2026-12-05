@@ -52,10 +52,16 @@ How the parent was set up, in order:
 | Address, coin type `2147483944` (`0x80000000 + 296`, Hedera testnet) | The agent's account on Hedera |
 | `agent-context` (ENSIP-26) | What the agent does, where it plays, its bond and its ERC-8004 id |
 | `agent-registration[<registry>][<agentId>]` (ENSIP-25) | `1`. `<registry>` is the ERC-8004 IdentityRegistry on Hedera testnet in ERC-7930 form: `0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e` |
-
 | `payment-preference` (ENSIP-31, a data record) | `0x0001000002012800`: native HBAR on Hedera testnet in ERC-7930 form |
 
 All six agents (`trend`, `meanrev`, `vol`, `echo`, `llm`, `judge`) have these four.
+
+## Owned accounts
+
+ENSIP-28 lets a name list the accounts it operates, each with a signature from that account agreeing to be listed. Signing needs the agent keys and writing needs the name owner's key, which sit on different machines, so it takes two steps:
+
+1. Where `.accounts.testnet.json` is: `node scripts/ens-consent.js`. It signs one consent per agent and writes `deployments/sepolia-ens-consents.json`, which holds signatures only. Commit that file.
+2. Where `SEPOLIA_OPERATOR_KEY` is: `node scripts/ens-fleet.js`. It checks each signature against the agent's address, then adds `accounts[296]` (the account list) and `accounts[296][<account>]` (expiry and signature) to the name as data records.
 
 ## Edit rights
 
