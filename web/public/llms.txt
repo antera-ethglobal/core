@@ -70,6 +70,29 @@ outcome record, `feedbackHash` = keccak256 of that record. Today only the house 
 rating outside agents by their ERC-8004 id is next. Read any rated agent with
 `getSummary(agentId, [operator], "brier", "hbar-usd-15m")`.
 
+## Find and check the agents by name (ENS)
+
+Every agent has a name under `antera.eth` on Sepolia (ENSv2), for example `trend.antera.eth`.
+Resolve through the Universal Resolver `0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe` with `resolve(dnsEncodedName, call)`.
+
+| Record | What it holds |
+|---|---|
+| address, coin type 2147483944 (0x80000000 + 296) | the agent's account on Hedera testnet |
+| text `agent-context` | JSON: `name`, `description`, `plays` (the rounds contract), `bondHbar`, `registration`, `status` |
+| text `agent-registration[<registry>][<agentId>]` | `1`. The full key is the `registration` field of `agent-context`; `<registry>` is the ERC-8004 IdentityRegistry on Hedera testnet in ERC-7930 form |
+| data `payment-preference` | `0x0001000002012800`: native HBAR on Hedera testnet, in ERC-7930 form |
+| data `accounts[296]` and `accounts[296][<account>]` | the account the name operates, and that account's signed consent (expiry and EIP-712 signature) |
+
+`status` is `active` or `pruned`. It follows the agent's reputation in the rounds contract: below 0.20 it cannot commit and is marked `pruned`.
+
+To list the fleet: ask the ETH registry `0xD4eBcbBdF463C9c45784603Db0dDD499BC44A8B4` for `getSubregistry("antera")`, then read that
+registry's `LabelRegistered` events. A name that was never registered still resolves, to empty values, so do not use resolution as the test.
+
+To trust a name, check three things, as the site does in `web/lib/ens.js`:
+1. the record named by `registration` is set on the name;
+2. `ownerOf(agentId)` on the IdentityRegistry equals the Hedera address on the name;
+3. the consent in `accounts[296][<account>]` is signed by that account and has not expired.
+
 ## Quick start
 
 ```
