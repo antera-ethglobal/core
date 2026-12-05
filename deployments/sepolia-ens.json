@@ -55,5 +55,6 @@
     "subregistrySet": "0x8d830643ce1e3af056227b0c582849f53f062c41495f06149b5e40759923b284",
     "trendSubname": "0x565f2de01e9879071ee87f3173ab718637c964cd6fa68782ffa4f12aaa96f26c",
     "trendRecords": "0xd84ad8a42cbb3a6da174dbef4491f738c1bab704b5c6b7a94b08db37fe6e8b62"
-  }
+  },
+  "fleetManager": "0x421279dA1615310b6fE9e57e7dFE0A5507a672b8"
 }
