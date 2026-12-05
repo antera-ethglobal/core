@@ -90,18 +90,19 @@ async function consentOf(name, address) {
     const [expiresAt, signature] = decodeAbiParameters([{ type: "uint256" }, { type: "bytes" }], proof);
     const message = { node: namehash(name), accountChainId: BigInt(HEDERA_TESTNET_CHAIN_ID), account: address, expiresAt };
     const signer = await recoverTypedDataAddress({ domain: CONSENT_DOMAIN, types: CONSENT_TYPES, primaryType: "Consent", message, signature });
-    return listed && signer === address && Number(expiresAt) > Date.now() / 1000;
+    return { ok: listed && signer === address && Number(expiresAt) > Date.now() / 1000, expiresAt: Number(expiresAt) };
   } catch {
-    return false;
+    return { ok: false, expiresAt: null };
   }
 }
 
 async function readAgent(label) {
   const name = `${label}.${ENS.parent}`;
-  const [contextText, addressBytes, payment] = await Promise.all([
+  const [contextText, addressBytes, payment, endpoint] = await Promise.all([
     record(name, "text", ["agent-context"]),
     record(name, "addr", [HEDERA_TESTNET_COIN_TYPE]),
     record(name, "data", ["payment-preference"]),
+    record(name, "text", ["agent-endpoint[web]"]),
   ]);
   const context = parseContext(contextText);
   const address = addressBytes.length === 42 ? getAddress(addressBytes) : null;
@@ -115,7 +116,7 @@ async function readAgent(label) {
   const checks = {
     linked: link !== "",
     owned: Boolean(owner && address && getAddress(owner) === address),
-    consented: consent,
+    consented: consent ? consent.ok : null,
   };
   return {
     label,
@@ -124,6 +125,11 @@ async function readAgent(label) {
     agentId: ours ? Number(registration.agentId) : null,
     description: context?.description || contextText,
     status: context?.status || null,
+    plays: context?.plays || null,
+    bondHbar: context?.bondHbar ?? null,
+    registration: context?.registration || null,
+    consentExpiresAt: consent?.expiresAt ?? null,
+    endpoint: endpoint || null,
     paysInHbar: payment === "0x0001000002012800",
     checks,
     verified: checks.linked && checks.owned && checks.consented !== false,
@@ -149,9 +155,13 @@ export async function fetchFleet() {
   return cached.fleet;
 }
 
-export const explainChecks = (agent) =>
-  [
-    agent.checks.linked ? "its ENS name carries the link to its registry entry" : "its ENS name has no link to a registry entry",
-    agent.checks.owned ? "that registry entry is owned by the account on the name" : "the registry entry is not owned by the account on the name",
-    agent.checks.consented === null ? "the account has not signed its consent yet" : agent.checks.consented ? "the account signed its consent to be listed" : "the consent signature does not check out",
-  ].join("; ");
+export const checkList = (agent) => [
+  { ok: agent.checks.linked, text: agent.checks.linked ? "its ENS name carries the link to its registry entry" : "its ENS name has no link to a registry entry" },
+  { ok: agent.checks.owned, text: agent.checks.owned ? "that registry entry is owned by the account on the name" : "the registry entry is not owned by the account on the name" },
+  {
+    ok: agent.checks.consented === true,
+    text: agent.checks.consented === null ? "the account has not signed its consent yet" : agent.checks.consented ? "the account signed its consent to be listed" : "the consent signature does not check out",
+  },
+];
+
+export const explainChecks = (agent) => checkList(agent).map((check) => check.text).join("; ");
