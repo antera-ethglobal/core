@@ -174,7 +174,7 @@ function settle(s) {
 const nextDeadline = (s) => {
   const r = s.round;
   const pending = r.forecasts.flatMap((f) => [f.sealed ? Infinity : f.sealAt, f.revealed ? Infinity : f.revealAt]);
-  const judgeAt = r.judge ? Infinity : r.revealEnd + 30;
+  const judgeAt = r.judge ? Infinity : r.decideAt - RULES.judgeLeadSec;
   return Math.min(s.nextTick, ...pending, judgeAt, r.stage === "wait" ? r.settleAt : r.decideAt);
 };
 
@@ -186,7 +186,7 @@ function fire(s) {
   }
   r.forecasts.filter((f) => !f.sealed && s.t >= f.sealAt).forEach((f) => seal(s, f));
   r.forecasts.filter((f) => !f.revealed && s.t >= f.revealAt).forEach((f) => reveal(s, f));
-  if (!r.judge && s.t >= r.revealEnd + 30) judgeOf(s);
+  if (!r.judge && s.t >= r.decideAt - RULES.judgeLeadSec) judgeOf(s);
   if (r.stage !== "wait" && s.t >= r.decideAt) decide(s);
   else if (r.stage === "wait" && s.t >= r.settleAt) settle(s);
 }

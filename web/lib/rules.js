@@ -2,6 +2,7 @@ export const RULES = {
   commitSec: 240,
   revealSec: 180,
   blendSec: 120,
+  judgeLeadSec: 60,
   horizonSec: 900,
   threshold: 0.55,
   sizeCap: 0.5,
