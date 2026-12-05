@@ -4,10 +4,11 @@ const { PHASE, GAS } = require("./agent");
 const { marketLines } = require("./marketText");
 const { isJudgeTime, canStillSend } = require("./judgeWindow");
 
-const PROMPT_VERSION = "blend-v2";
+const PROMPT_VERSION = "blend-v3";
 const RECORD_DEPTH = 5;
 const CLAIM_AT = 2n * 100_000_000n;
 const BLEND_GAS = 400_000;
+const REASON_MAX = 320;
 
 const brierOf = (probBps, up) => 1 - ((up ? 10_000 - probBps : probBps) / 10_000) ** 2;
 
@@ -61,8 +62,15 @@ function buildPrompt(rows, prices, maxShiftPct, market) {
     ...marketLines(market),
     "Guidance: trust agents with better past Brier scores (closer to 1) more; agents that say the same number may be copying each other, count them once; when agents disagree strongly and records are thin, stay near 50%.",
     `The contract moves the crowd view toward yours by at most ${maxShiftPct} points, scaled by your own record. You also stake HBAR and are scored with the Brier rule.`,
-    'Reply with JSON only: {"probabilityUp": number between 0.1 and 0.9, "discount": [agent names you trusted less], "reason": "one short sentence"}',
+    'Reply with JSON only: {"probabilityUp": number between 0.1 and 0.9, "discount": [agent names you trusted less], "reason": "one sentence of at most 30 words"}',
   ].join("\n");
+}
+
+function shorten(text, max = REASON_MAX) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return space > 0 ? cut.slice(0, space) : cut;
 }
 
 function parseReply(json, rows) {
@@ -70,7 +78,7 @@ function parseReply(json, rows) {
   if (!Number.isFinite(p)) throw new Error("no probabilityUp");
   const known = new Set(rows.map((r) => r.agent));
   const discount = (Array.isArray(json.discount) ? json.discount : []).map(String).filter((n) => known.has(n));
-  return { probBps: clampBps(p * 10_000), discount, reason: String(json.reason || "").slice(0, 160) };
+  return { probBps: clampBps(p * 10_000), discount, reason: shorten(String(json.reason || "")) };
 }
 
 const wallClock = () => Math.floor(Date.now() / 1000);

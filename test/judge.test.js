@@ -73,3 +73,13 @@ describe("judge", () => {
     assert.ok(Math.abs(first.scores.final - (1 - (1 - 0.575) ** 2)) < 1e-9);
   });
 });
+
+describe("judge reason", () => {
+  const { parseReply } = require("../src/rounds/aggregator");
+
+  it("keeps a long reason up to the last whole word", () => {
+    const { reason } = parseReply({ probabilityUp: 0.5, reason: "word ".repeat(100) }, []);
+    assert.ok(reason.length <= 320);
+    assert.ok(reason.endsWith("word"));
+  });
+});
