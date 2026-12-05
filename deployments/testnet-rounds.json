@@ -1,12 +1,15 @@
 {
   "network": "testnet",
-  "deployedAt": "2026-12-05T03:13:47.040Z",
-  "roundsAddress": "0x276Da8747c907ef845db5bE2A9a993031f0c3be1",
-  "roundsContractId": "0.0.11738772",
+  "deployedAt": "2026-12-05T03:51:49.172Z",
+  "roundsAddress": "0xfA7Eb751E98Bd0b7344Ef540e703D687CBB505fF",
+  "roundsContractId": "0.0.11739184",
   "hedgeToken": "0.0.5449",
   "priceOracle": "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a",
   "dexRouter": "0.0.19264",
   "topicId": "0.0.11724547",
+  "blendSec": 120,
+  "maxShiftBps": 1500,
+  "aggregator": "0x105CF56E5a91F515b340009d9623f914A7E7467c",
   "config": {
     "commitSec": "240",
     "revealSec": "180",

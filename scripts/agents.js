@@ -5,7 +5,9 @@ const { loadEnv } = require("../src/config/env");
 const { getNetworkConfig } = require("../src/config/networks");
 const { createHederaAuditBus } = require("../src/adapters/hedera/auditBus");
 const forecasters = require("../src/rounds/forecasters");
+const { createLlmClient } = require("../src/rounds/llmClient");
 const { createLlmForecaster } = require("../src/rounds/llmForecaster");
+const { createAggregator } = require("../src/rounds/aggregator");
 const { createPriceHistory } = require("../src/rounds/market");
 const { createAgent, PHASE, GAS } = require("../src/rounds/agent");
 
@@ -20,6 +22,7 @@ const ROSTER = [
   { name: "echo", account: "reckless", bondHbar: 1.2 },
   { name: "llm", account: "gen2", bondHbar: 2 },
 ];
+const JUDGE = { name: "judge", account: "judge", bondHbar: 2 };
 
 const log = (who, msg) => console.log(`${new Date().toISOString().slice(11, 19)} ${who.padEnd(8)} ${msg}`);
 
@@ -48,12 +51,18 @@ async function main() {
   const provider = new ethers.JsonRpcProvider(net.rpcUrl, net.chainId, { staticNetwork: true });
   const rounds = new ethers.Contract(deployment.roundsAddress, abi, provider);
   const history = createPriceHistory(provider, net.priceOracle);
-  const llm = createLlmForecaster();
+  const client = createLlmClient();
+  const llm = createLlmForecaster(client);
   const horizonMin = Math.round(Number(deployment.config.horizonSec) / 60);
+
+  const busFor = (acct) => createHederaAuditBus({ networkConfig: net, operator: { id: acct.id, key: acct.key }, topicId: deployment.topicId });
+  const publisher = (name, bus) => (entry) => bus.publish({ ...entry, contract: deployment.roundsContractId }).catch((err) => log(name, `hcs failed: ${err.message}`));
+  const names = new Map(Object.entries(accounts).map(([role, acct]) => [new ethers.Wallet(acct.key).address.toLowerCase(), ROSTER.find((r) => r.account === role)?.name || role]));
+  const nameOf = (address) => names.get(address.toLowerCase()) || `external-${address.slice(2, 8).toLowerCase()}`;
 
   const agents = ROSTER.map((r) => {
     const acct = accounts[r.account];
-    const bus = createHederaAuditBus({ networkConfig: net, operator: { id: acct.id, key: acct.key }, topicId: deployment.topicId });
+    const bus = busFor(acct);
     return createAgent({
       name: r.name,
       wallet: new ethers.Wallet(acct.key, provider),
@@ -62,10 +71,25 @@ async function main() {
       forecast: forecastFor(r.name, llm),
       weibarsPerUnit: net.weibarsPerUnit,
       log,
-      publish: (entry) => bus.publish(entry).catch((err) => log(r.name, `hcs failed: ${err.message}`)),
+      publish: publisher(r.name, bus),
     });
   });
-  log("arena", `${agents.length} agents on ${deployment.roundsAddress}; llm ${llm.available ? llm.model : "off"}`);
+  const judgeAcct = accounts[JUDGE.account];
+  if (judgeAcct) {
+    agents.push(createAggregator({
+      name: JUDGE.name,
+      wallet: new ethers.Wallet(judgeAcct.key, provider),
+      rounds,
+      bondHbar: JUDGE.bondHbar,
+      weibarsPerUnit: net.weibarsPerUnit,
+      llm: client,
+      nameOf,
+      maxShiftPct: Number(deployment.maxShiftBps || 1500) / 100,
+      log,
+      publish: publisher(JUDGE.name, busFor(judgeAcct)),
+    }));
+  }
+  log("arena", `${agents.length} agents on ${deployment.roundsAddress}; llm ${llm.available ? llm.model : "off"}; judge ${judgeAcct && client.available ? "on" : "off"}`);
 
   for (;;) {
     try {

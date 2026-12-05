@@ -96,12 +96,21 @@ contract ZoebiusRounds {
         uint256 reputation;
     }
 
+    struct Blend {
+        address agent;
+        uint256 crowdBps;
+        uint256 aggregatorBps;
+        uint256 finalBps;
+    }
+
     address public immutable owner;
     IScheduleEngine public immutable scheduleEngine;
     IDexRouter public immutable dexRouter;
     IPriceOracle public immutable priceOracle;
     IManagedToken public immutable hedgeToken;
     address public immutable wrappedNative;
+    uint256 public immutable blendSec;
+    uint256 public immutable maxShiftBps;
 
     Config public config;
     bool public running;
@@ -110,6 +119,7 @@ contract ZoebiusRounds {
     uint256 public heldBonds;
     uint256 public pendingTotal;
     uint256 public roundCount;
+    address public aggregator;
 
     address[] private agentList;
     mapping(address => Agent) public agents;
@@ -117,6 +127,7 @@ contract ZoebiusRounds {
     mapping(uint256 => mapping(address => Entry)) private entries;
     mapping(address => uint256) public pending;
     mapping(address => uint256) public shares;
+    mapping(uint256 => Blend) private blends;
 
     event Deposited(address indexed depositor, uint256 amount, uint256 sharesMinted);
     event Withdrawn(address indexed depositor, uint256 amount, uint256 sharesBurned);
@@ -133,6 +144,9 @@ contract ZoebiusRounds {
     event ScheduleMissed(uint256 indexed roundId, bytes4 step, int64 code);
     event Halted(uint256 indexed roundId, bool lowGas);
     event Claimed(address indexed agent, uint256 amount);
+    event AggregatorSet(address indexed aggregator);
+    event Blended(uint256 indexed roundId, address indexed aggregator, uint256 probBps, uint256 bond);
+    event Combined(uint256 indexed roundId, uint256 crowdBps, uint256 aggregatorBps, uint256 finalBps);
 
     error Unauthorized();
     error InvalidConfig();
@@ -157,7 +171,9 @@ contract ZoebiusRounds {
         address priceOracle_,
         address hedgeToken_,
         address wrappedNative_,
-        Config memory config_
+        Config memory config_,
+        uint256 blendSec_,
+        uint256 maxShiftBps_
     ) {
         if (config_.firstLossBps > MAX_FIRST_LOSS_BPS || config_.thresholdBps <= BPS / 2 || config_.thresholdBps >= BPS) {
             revert InvalidConfig();
@@ -165,6 +181,7 @@ contract ZoebiusRounds {
         if (config_.sizeCapBps > BPS || config_.carryBps > BPS || config_.maxSlippageBps > BPS || config_.minBond == 0 || config_.decideGas == 0 || config_.settleGas == 0 || config_.minTrade == 0) {
             revert InvalidConfig();
         }
+        if (maxShiftBps_ > BPS / 2) revert InvalidConfig();
         owner = msg.sender;
         scheduleEngine = IScheduleEngine(scheduleEngine_);
         dexRouter = IDexRouter(dexRouter_);
@@ -172,6 +189,8 @@ contract ZoebiusRounds {
         hedgeToken = IManagedToken(hedgeToken_);
         wrappedNative = wrappedNative_;
         config = config_;
+        blendSec = blendSec_;
+        maxShiftBps = maxShiftBps_;
     }
 
     receive() external payable {}
@@ -215,6 +234,11 @@ contract ZoebiusRounds {
         if (decideGas == 0 || settleGas == 0) revert InvalidConfig();
         config.decideGas = decideGas;
         config.settleGas = settleGas;
+    }
+
+    function setAggregator(address aggregator_) external onlyOwner {
+        aggregator = aggregator_;
+        emit AggregatorSet(aggregator_);
     }
 
     function start() external {
@@ -265,10 +289,31 @@ contract ZoebiusRounds {
         emit Revealed(roundCount, msg.sender, probBps);
     }
 
+    function blend(uint256 probBps) external payable {
+        uint256 roundId = roundCount;
+        Round storage round = rounds[roundId];
+        if (round.phase != Phase.Open || block.timestamp < round.revealEnd || block.timestamp >= decideAt(roundId)) {
+            revert WrongPhase();
+        }
+        if (msg.sender != aggregator) revert Unauthorized();
+        if (!agents[msg.sender].joined) revert NotJoined();
+        if (agents[msg.sender].reputation < config.pruneBelow) revert Pruned();
+        if (msg.value < config.minBond) revert InvalidAmount();
+        if (entries[roundId][msg.sender].bond != 0) revert AlreadyCommitted();
+        if (round.agents.length >= MAX_AGENTS) revert RoundFull();
+        if (probBps < MIN_PROB_BPS || probBps > MAX_PROB_BPS) revert BadReveal();
+        entries[roundId][msg.sender] = Entry({commitHash: bytes32(0), bond: msg.value, probBps: probBps, revealed: true});
+        round.agents.push(msg.sender);
+        heldBonds += msg.value;
+        blends[roundId].agent = msg.sender;
+        blends[roundId].aggregatorBps = probBps;
+        emit Blended(roundId, msg.sender, probBps, msg.value);
+    }
+
     function decide() external {
         uint256 roundId = roundCount;
         Round storage round = rounds[roundId];
-        if (round.phase != Phase.Open || block.timestamp < round.revealEnd) revert WrongPhase();
+        if (round.phase != Phase.Open || block.timestamp < decideAt(roundId)) revert WrongPhase();
         _forfeitSilent(roundId, round);
         (, int256 price,, uint256 updatedAt,) = priceOracle.latestRoundData();
         if (round.revealedBond == 0 || price <= 0) {
@@ -279,7 +324,7 @@ contract ZoebiusRounds {
             _void(roundId, round);
             return;
         }
-        round.consensusBps = _consensus(roundId, round);
+        round.consensusBps = _combine(roundId, round);
         round.entryPrice = price;
         round.entryUpdatedAt = updatedAt;
         _rebalance(round);
@@ -314,6 +359,14 @@ contract ZoebiusRounds {
         pendingTotal -= amount;
         _send(msg.sender, amount);
         emit Claimed(msg.sender, amount);
+    }
+
+    function decideAt(uint256 roundId) public view returns (uint256) {
+        return rounds[roundId].revealEnd + blendSec;
+    }
+
+    function blendOf(uint256 roundId) external view returns (Blend memory) {
+        return blends[roundId];
     }
 
     function commitmentOf(uint256 roundId, address agent, uint256 probBps, bytes32 salt) public pure returns (bytes32) {
@@ -380,7 +433,7 @@ contract ZoebiusRounds {
         round.commitEnd = uint64(block.timestamp + config.commitSec);
         round.revealEnd = uint64(round.commitEnd + config.revealSec);
         emit RoundOpened(roundCount, round.commitEnd, round.revealEnd);
-        _schedule(roundCount, this.decide.selector, round.revealEnd, config.decideGas);
+        _schedule(roundCount, this.decide.selector, decideAt(roundCount), config.decideGas);
     }
 
     function _forfeitSilent(uint256 roundId, Round storage round) private {
@@ -396,17 +449,35 @@ contract ZoebiusRounds {
         }
     }
 
-    function _consensus(uint256 roundId, Round storage round) private view returns (uint256) {
+    function _combine(uint256 roundId, Round storage round) private returns (uint256) {
+        Blend storage mix = blends[roundId];
+        uint256 crowd = _consensus(roundId, round, mix.agent);
+        uint256 finalBps = mix.agent == address(0) ? crowd : _shift(crowd, mix.aggregatorBps, agents[mix.agent].reputation);
+        mix.crowdBps = crowd;
+        mix.finalBps = finalBps;
+        emit Combined(roundId, crowd, mix.aggregatorBps, finalBps);
+        return finalBps;
+    }
+
+    function _shift(uint256 crowd, uint256 opinion, uint256 reputation) private view returns (uint256) {
+        uint256 gap = opinion > crowd ? opinion - crowd : crowd - opinion;
+        if (gap > maxShiftBps) gap = maxShiftBps;
+        uint256 moved = (gap * reputation) / (reputation + START_REPUTATION);
+        return opinion > crowd ? crowd + moved : crowd - moved;
+    }
+
+    function _consensus(uint256 roundId, Round storage round, address skip) private view returns (uint256) {
         uint256 weightSum;
         uint256 weighted;
         for (uint256 i = 0; i < round.agents.length; i++) {
+            if (round.agents[i] == skip) continue;
             Entry storage entry = entries[roundId][round.agents[i]];
             if (!entry.revealed) continue;
             uint256 weight = entry.bond * agents[round.agents[i]].reputation;
             weightSum += weight;
             weighted += weight * entry.probBps;
         }
-        return weighted / weightSum;
+        return weightSum == 0 ? BPS / 2 : weighted / weightSum;
     }
 
     function _targetHbarBps(uint256 consensusBps) private view returns (uint256) {

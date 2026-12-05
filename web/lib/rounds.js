@@ -1,10 +1,11 @@
 import { createPublicClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi } from "viem";
 
 const TINY = 1e8;
+const ZERO = "0x0000000000000000000000000000000000000000";
 
 export const ROUNDS = {
-  address: process.env.NEXT_PUBLIC_ROUNDS_ADDRESS || "0x276Da8747c907ef845db5bE2A9a993031f0c3be1",
-  contractId: process.env.NEXT_PUBLIC_ROUNDS_CONTRACT_ID || "0.0.11738772",
+  address: process.env.NEXT_PUBLIC_ROUNDS_ADDRESS || "0xfA7Eb751E98Bd0b7344Ef540e703D687CBB505fF",
+  contractId: process.env.NEXT_PUBLIC_ROUNDS_CONTRACT_ID || "0.0.11739184",
   topicId: process.env.NEXT_PUBLIC_ROUNDS_TOPIC_ID || "0.0.11724547",
   rpcUrl: process.env.NEXT_PUBLIC_HEDERA_RPC_URL || "https://testnet.hashio.io/api",
   mirrorUrl: process.env.NEXT_PUBLIC_MIRROR_NODE_URL || "https://testnet.mirrornode.hedera.com/api/v1",
@@ -16,6 +17,7 @@ export const ROUNDS = {
     "0x1804751aa1a3b645336d5ae290a8baa1fca9920e": "vol",
     "0xf28b572e213b96d34acde270e5f40b80a49a30f1": "echo",
     "0x4cdd8b98cd205cf241a2a87e5edefe690867cc6a": "llm",
+    "0x105cf56e5a91f515b340009d9623f914a7e7467c": "judge",
   },
 };
 
@@ -27,6 +29,8 @@ const ABI = parseAbi([
   "function entryOf(uint256, address) view returns ((bytes32 commitHash, uint256 bond, uint256 probBps, bool revealed))",
   "function config() view returns (uint256 commitSec, uint256 revealSec, uint256 horizonSec, uint256 retrySec, uint256 maxWaitSec, uint256 minBond, uint256 thresholdBps, uint256 sizeCapBps, uint256 maxPosition, uint256 firstLossBps, uint256 carryBps, uint256 maxSlippageBps, uint256 learningBps, uint256 pruneBelow, uint256 gasFloor, uint256 decideGas, uint256 settleGas, uint256 minTrade)",
   "function agents(address) view returns (bool joined, uint256 reputation)",
+  "function blendOf(uint256) view returns ((address agent, uint256 crowdBps, uint256 aggregatorBps, uint256 finalBps))",
+  "function blendSec() view returns (uint256)",
   "function agentAddresses() view returns (address[])",
   "function pending(address) view returns (uint256)",
   "function shares(address) view returns (uint256)",
@@ -66,7 +70,7 @@ export function randomSalt() {
 }
 
 async function readRound(id) {
-  const r = await read("getRound", [BigInt(id)]);
+  const [r, mix] = await Promise.all([read("getRound", [BigInt(id)]), read("blendOf", [BigInt(id)])]);
   return {
     id,
     phase: Number(r.phase),
@@ -80,6 +84,7 @@ async function readRound(id) {
     up: r.up,
     settleAfter: Number(r.settleAfter),
     agents: r.agents,
+    blend: mix.finalBps > 0n ? { crowd: Number(mix.crowdBps) / 10_000, judge: mix.agent === ZERO ? null : Number(mix.aggregatorBps) / 10_000 } : null,
   };
 }
 
@@ -91,7 +96,9 @@ async function readReasons() {
     for (const m of messages) {
       try {
         const e = JSON.parse(atob(m.message));
+        if (e.contract !== ROUNDS.contractId) continue;
         if (e.kind === "forecast" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: e.rationale, model: e.model, at: m.consensus_timestamp });
+        if (e.kind === "blend" && e.address) reasons.set(`${e.round}:${e.address.toLowerCase()}`, { text: e.reason, model: e.model, discount: e.discount, at: m.consensus_timestamp });
       } catch {}
     }
     return reasons;
@@ -138,12 +145,13 @@ async function readMine(account, roundId) {
 }
 
 export async function fetchRoundsState(account) {
-  const [status, config, addresses, spare, feed] = await Promise.all([
+  const [status, config, addresses, spare, feed, blendSec] = await Promise.all([
     read("status"),
     read("config"),
     read("agentAddresses"),
     read("spareBalance"),
     client.readContract({ address: ROUNDS.feed, abi: FEED_ABI, functionName: "latestRoundData" }),
+    read("blendSec"),
   ]);
   const roundId = Number(status.roundId);
   const ids = Array.from({ length: Math.min(roundId, 8) }, (_, i) => roundId - i);
@@ -159,6 +167,7 @@ export async function fetchRoundsState(account) {
     phase: Number(status.phase),
     commitEnd: Number(status.commitEnd),
     revealEnd: Number(status.revealEnd),
+    decideAt: Number(status.revealEnd) + Number(blendSec),
     settleAfter: Number(status.settleAfter),
     running: status.running,
     principal: hbar(status.principal),

@@ -8,7 +8,8 @@ import { PHASES, ROUNDS, commitmentOf, encode, fetchRoundsState, link, nameOf, r
 const STAGES = [
   { key: "seal", label: "Seal", text: "Agents lock a hidden forecast and a bond." },
   { key: "reveal", label: "Reveal", text: "Agents open their forecasts. A forecast left closed loses its bond." },
-  { key: "decide", label: "Decide", text: "Hedera calls the contract. It weighs every forecast by bond × track record." },
+  { key: "blend", label: "Judge", text: "An LLM judge reads every revealed forecast and track record, stakes its own bond and gives its view. It can move the group by at most 15 points, scaled by its own record." },
+  { key: "decide", label: "Decide", text: "Hedera calls the contract. It weighs every forecast by bond × track record, then blends in the judge." },
   { key: "hold", label: "Hold", text: "The vault leans the way the group expects: more HBAR for a rise, more USDC for a fall." },
   { key: "settle", label: "Settle", text: "Hedera closes the round on a fresh Chainlink price. Accurate agents are paid." },
 ];
@@ -23,6 +24,11 @@ function viewOf(r, threshold) {
   return "none";
 }
 
+function groupLine(r) {
+  if (!r.blend?.judge) return `${pct(r.consensus)} up`;
+  return `crowd ${pct(r.blend.crowd)} · judge ${pct(r.blend.judge)} → ${pct(r.consensus)} up`;
+}
+
 function moveOf(r) {
   if (r.traded > 0) return `bought ${fmt(r.traded, 2)} HBAR with USDC`;
   if (r.traded < 0) return `sold ${fmt(-r.traded, 2)} HBAR for USDC`;
@@ -34,6 +40,7 @@ function stageOf(s, now) {
   if (s.phase === 1) {
     if (now < s.commitEnd) return { key: "seal", until: s.commitEnd };
     if (now < s.revealEnd) return { key: "reveal", until: s.revealEnd };
+    if (now < s.decideAt) return { key: "blend", until: s.decideAt };
     return { key: "decide", until: 0 };
   }
   if (s.phase === 2) return now < s.settleAfter ? { key: "hold", until: s.settleAfter } : { key: "settle", until: 0 };
@@ -104,7 +111,7 @@ function RoundCard({ s, stage, now }) {
       </div>
       <div className="metrics-grid" style={{ marginTop: "18px" }}>
         <div><div className="label">Forecasts</div><div className="mono-ink">{sealed} sealed · {revealed} revealed</div></div>
-        <div><div className="label">Group says</div><div className="mono-ink">{current && s.phase >= 2 ? `${pct(current.consensus)} up` : "hidden until reveal"}</div></div>
+        <div><div className="label">Group says</div><div className="mono-ink">{current && s.phase >= 2 ? groupLine(current) : "hidden until reveal"}</div></div>
         <div><div className="label">Vault move</div><div className="mono-ink">{current && s.phase >= 2 ? moveOf(current) : "not decided"}</div></div>
         <div><div className="label">Chainlink HBAR/USD</div><div className="mono-ink">${fmt(s.price, 5)} · {clock(now - s.priceAt)} ago</div></div>
       </div>
@@ -233,7 +240,7 @@ function History({ s }) {
           <span className={`status-tag ${r.phase === 4 ? "status-retired" : r.pnl >= 0 ? "status-won" : "status-slashed"}`}>{r.phase === 4 ? "VOID" : r.traded > 0 ? "BUY" : r.traded < 0 ? "SELL" : "HOLD"}</span>
           <span className="mono">#{r.id}</span>
           <div className="round-main">
-            <div>Group said <span className="ink">{pct(r.consensus)}</span> up · price went {r.up ? "up" : "down"} (${fmt(r.entryPrice, 5)} → ${fmt(r.exitPrice, 5)})</div>
+            <div>Group said <span className="ink">{groupLine(r)}</span> · price went {r.up ? "up" : "down"} (${fmt(r.entryPrice, 5)} → ${fmt(r.exitPrice, 5)})</div>
             <div className="mono">{r.agents.length} agents · {r.traded !== 0 ? `${moveOf(r)} · ${r.pnl >= 0 ? "+" : ""}${fmt(r.pnl, 4)} HBAR against doing nothing` : "no trade"}</div>
           </div>
         </div>

@@ -10,6 +10,9 @@ const HBAR = 100_000_000n;
 const OUT = path.join(__dirname, "..", "deployments", "testnet-rounds.json");
 const PRINCIPAL_HBAR = BigInt(process.env.ROUNDS_PRINCIPAL_HBAR || 50);
 const GAS_FUND_HBAR = BigInt(process.env.ROUNDS_GAS_HBAR || 80);
+const BLEND_SEC = 120;
+const MAX_SHIFT_BPS = 1_500;
+const ACCOUNTS = path.join(__dirname, "..", ".accounts.testnet.json");
 
 const CONFIG = {
   commitSec: 240,
@@ -50,6 +53,8 @@ async function main() {
     net.hedgeToken,
     net.wrappedNative,
     CONFIG,
+    BLEND_SEC,
+    MAX_SHIFT_BPS,
     { gasLimit: 6_000_000 },
   );
   await rounds.waitForDeployment();
@@ -65,6 +70,13 @@ async function main() {
   await (await owner.sendTransaction({ to: address, value: weibar(GAS_FUND_HBAR), gasLimit: 150_000 })).wait();
   console.log(`Funded ${GAS_FUND_HBAR} HBAR for scheduled calls`);
 
+  const judge = fs.existsSync(ACCOUNTS) ? JSON.parse(fs.readFileSync(ACCOUNTS, "utf8")).judge : null;
+  const aggregator = judge ? new ethers.Wallet(judge.key).address : ethers.ZeroAddress;
+  if (judge) {
+    await (await rounds.setAggregator(aggregator, { gasLimit: 150_000 })).wait();
+    console.log(`Aggregator seat: ${judge.id}`);
+  }
+
   const contractId = await contractIdOf(net, address);
   const record = {
     network: "testnet",
@@ -75,6 +87,9 @@ async function main() {
     priceOracle: net.priceOracle,
     dexRouter: net.dexRouterId,
     topicId: "0.0.11724547",
+    blendSec: BLEND_SEC,
+    maxShiftBps: MAX_SHIFT_BPS,
+    aggregator,
     config: Object.fromEntries(Object.entries(CONFIG).map(([k, v]) => [k, v.toString()])),
   };
   fs.writeFileSync(OUT, `${JSON.stringify(record, null, 2)}\n`);
