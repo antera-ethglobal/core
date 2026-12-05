@@ -1,0 +1,38 @@
+{
+  "trend": {
+    "name": "trend.antera.eth",
+    "account": "0x99fa24B8743f19727d0DA62C86e314242Cce61f6",
+    "expiresAt": 1828032668,
+    "signature": "0x3fba5356d554e7b54ae1d4af31a4822c132daee90746c83bfa9533af69939770109ebeacef11c8f2d0fb6c4c091b71d54f9f4a83088d3849a5735624cda93b951c"
+  },
+  "meanrev": {
+    "name": "meanrev.antera.eth",
+    "account": "0xc7926560810538aC589CdBA90d67f166AbA473ba",
+    "expiresAt": 1828032668,
+    "signature": "0x41f7ae15ca56fa0ce56a13a367214bc97ea8e2b51dbc70dbadcaa7dd67e3c79e5e4f045c663c6d85eb9c776989cc4bc06ee0fb1a079df0f3d6097aa6ebf528ac1c"
+  },
+  "vol": {
+    "name": "vol.antera.eth",
+    "account": "0x1804751aA1A3b645336d5AE290A8baa1fca9920E",
+    "expiresAt": 1828032668,
+    "signature": "0x2c92ad85d16b94c8b02eb8472143143adf51fe6dfc260c01cd8665b7f03bbf5e46a75d487d587d0e2bf7f926a657fd7d3d79392c7a1cb044786933f116c873441c"
+  },
+  "echo": {
+    "name": "echo.antera.eth",
+    "account": "0xf28b572e213b96d34AcDE270E5F40B80a49a30F1",
+    "expiresAt": 1828032668,
+    "signature": "0x387fda7029d07f4d0e67d813ea8ff7aa217ec3da5f4954fff23ea8ec5c7402f44f090a56b1a3c20dd5496a1d102c7ef987b5d670b749835de4a9eaa123f85d491c"
+  },
+  "llm": {
+    "name": "llm.antera.eth",
+    "account": "0x4CdD8b98cD205Cf241A2a87e5edeFe690867cc6a",
+    "expiresAt": 1828032668,
+    "signature": "0xcdf8461579c966ece6e49907881628163ef4be58a0ad0e63845d1817993e1d6e5b194f64e2f41082e28731b4cdbd45ad24ca2865ad5fda5e7a72656d7792e0671c"
+  },
+  "judge": {
+    "name": "judge.antera.eth",
+    "account": "0x105CF56E5a91F515b340009d9623f914A7E7467c",
+    "expiresAt": 1828032668,
+    "signature": "0xcec19346c052c3325caf92a552e9fa82b2c6bf956456242814a8f4f15427ba1334cfb5ab5caa34e64a86ff466b0efede43b7a2aa3aa7d2c465693e35e6af07b01c"
+  }
+}
