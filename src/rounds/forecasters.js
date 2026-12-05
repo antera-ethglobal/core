@@ -1,5 +1,11 @@
 const MIN_BPS = 1_000;
 const MAX_BPS = 9_000;
+const DEFAULTS = {
+  trend: { span: 8, gain: 200_000 },
+  meanrev: { span: 3, gain: 150_000 },
+  vol: { span: 2, lean: 400, cap: 800 },
+  echo: { gain: 2.6 },
+};
 
 const clampBps = (v) => Math.round(Math.min(MAX_BPS, Math.max(MIN_BPS, v)));
 const pctText = (r) => `${(r * 100).toFixed(2)}%`;
@@ -17,28 +23,46 @@ function volatility(prices) {
   return Math.sqrt(moves.reduce((a, m) => a + (m - mean) ** 2, 0) / moves.length);
 }
 
-function trend({ prices }) {
-  const r = change(prices, 8);
-  return { probBps: clampBps(5_000 + r * 200_000), rationale: `last 8 updates moved ${pctText(r)}; I follow the move` };
-}
-
-function meanrev({ prices }) {
-  const r = change(prices, 3);
-  return { probBps: clampBps(5_000 - r * 150_000), rationale: `last 3 updates moved ${pctText(r)}; I bet it snaps back` };
-}
-
-function vol({ prices }) {
-  const sigma = volatility(prices);
-  const lean = Math.sign(change(prices, 2)) * Math.min(800, 400 / (1 + sigma * 1_000));
-  return { probBps: clampBps(5_000 + lean), rationale: `volatility ${pctText(sigma)} per update; I stay near 50%` };
-}
-
-function echo({ lastConsensusBps }) {
-  if (!lastConsensusBps) return { probBps: 5_000, rationale: "no past consensus yet; I say 50%" };
-  return {
-    probBps: clampBps(5_000 + (lastConsensusBps - 5_000) * 2.6),
-    rationale: `last round the group said ${(lastConsensusBps / 100).toFixed(0)}%; I repeat it louder`,
+function createTrend({ span, gain } = DEFAULTS.trend) {
+  return function trend({ prices }) {
+    const r = change(prices, span);
+    return { probBps: clampBps(5_000 + r * gain), rationale: `last ${span} updates moved ${pctText(r)}; I follow the move` };
   };
 }
 
-module.exports = { trend, meanrev, vol, echo, clampBps, change, volatility };
+function createMeanrev({ span, gain } = DEFAULTS.meanrev) {
+  return function meanrev({ prices }) {
+    const r = change(prices, span);
+    return { probBps: clampBps(5_000 - r * gain), rationale: `last ${span} updates moved ${pctText(r)}; I bet it snaps back` };
+  };
+}
+
+function createVol({ span, lean, cap } = DEFAULTS.vol) {
+  return function vol({ prices }) {
+    const sigma = volatility(prices);
+    const tilt = Math.sign(change(prices, span)) * Math.min(cap, lean / (1 + sigma * 1_000));
+    return { probBps: clampBps(5_000 + tilt), rationale: `volatility ${pctText(sigma)} per update; I stay near 50%` };
+  };
+}
+
+function createEcho({ gain } = DEFAULTS.echo) {
+  return function echo({ lastConsensusBps }) {
+    if (!lastConsensusBps) return { probBps: 5_000, rationale: "no past consensus yet; I say 50%" };
+    return {
+      probBps: clampBps(5_000 + (lastConsensusBps - 5_000) * gain),
+      rationale: `last round the group said ${(lastConsensusBps / 100).toFixed(0)}%; I repeat it louder`,
+    };
+  };
+}
+
+module.exports = {
+  trend: createTrend(),
+  meanrev: createMeanrev(),
+  vol: createVol(),
+  echo: createEcho(),
+  clampBps,
+  change,
+  volatility,
+};
+module.exports.factories = { trend: createTrend, meanrev: createMeanrev, vol: createVol, echo: createEcho };
+module.exports.DEFAULTS = DEFAULTS;
