@@ -158,7 +158,7 @@ async function readTopic() {
 }
 
 async function readAgents(roundId, addresses, fleet) {
-  const named = new Map(fleet.filter((f) => f.address).map((f) => [f.address.toLowerCase(), f]));
+  const named = new Map(fleet.filter((f) => f.address && f.kind !== "service").map((f) => [f.address.toLowerCase(), f]));
   return Promise.all(
     addresses.map(async (address) => {
       const [info, entry] = await Promise.all([read("agents", [address]), roundId ? read("entryOf", [BigInt(roundId), address]) : null]);

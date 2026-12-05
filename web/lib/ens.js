@@ -48,6 +48,7 @@ const sepolia = createPublicClient({ transport: http(ENS.rpcUrl) });
 const hedera = createPublicClient({ transport: http(ENS.hederaRpcUrl) });
 
 export const ensLink = (name) => `${ENS.app}/${name}`;
+export const isService = (entry) => entry.kind === "service";
 
 async function record(name, functionName, args) {
   const call = encodeFunctionData({ abi: RECORDS, functionName, args: [namehash(name), ...args] });
@@ -134,11 +135,13 @@ async function readAgent(label) {
   const registration = parseRegistration(context?.registration);
   const ours = registration?.registry === ENS.agentRegistry7930;
   const entry = (functionName) => hedera.readContract({ address: ENS.agentRegistry, abi: AGENT_REGISTRY, functionName, args: [BigInt(registration.agentId)] }).catch(() => null);
-  const [link, owner, card, consent] = await Promise.all([
+  const service = context?.kind === "service";
+  const [link, owner, card, consent, payEndpoint] = await Promise.all([
     registration ? record(name, "text", [context.registration]) : "",
     ours ? entry("ownerOf") : null,
     ours ? entry("tokenURI") : null,
     address ? consentOf(name, address) : null,
+    service ? record(name, "text", ["agent-endpoint[x402]"]) : "",
   ]);
   const checks = {
     linked: link !== "",
@@ -159,6 +162,10 @@ async function readAgent(label) {
     consentExpiresAt: consent?.expiresAt ?? null,
     endpoint: endpoint || null,
     paysInHbar: payment === "0x0001000002012800",
+    kind: service ? "service" : "agent",
+    sells: service ? context.sells || null : null,
+    priceHbar: service ? context.priceHbar ?? null : null,
+    payEndpoint: payEndpoint || null,
     ...lineageOf(context),
     checks,
     verified: checks.linked && checks.owned && checks.consented !== false,

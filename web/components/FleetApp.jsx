@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { VerifyBadge } from "./ui";
 import { RepBar } from "./viz/RepBar";
-import { ENS, checkList, ensLink, explainChecks, fetchFleet } from "../lib/ens";
+import { ENS, checkList, ensLink, explainChecks, fetchFleet, isService } from "../lib/ens";
 import { ROUNDS, fetchRoundsState, link } from "../lib/rounds";
 
 const REFRESH_MS = 60_000;
@@ -51,6 +51,55 @@ function Row({ label, children }) {
       <dt className="mono">{label}</dt>
       <dd className="mono-ink">{children}</dd>
     </div>
+  );
+}
+
+const priceText = (entry) => (entry.priceHbar === null ? "price not set" : `${entry.priceHbar} HBAR a call`);
+const accountLink = (address) => <a href={link("account", address)} target="_blank" rel="noreferrer">{address.slice(0, 10)}…{address.slice(-6)} ↗</a>;
+
+function ServiceList({ services }) {
+  if (services.length === 0) return null;
+  return (
+    <section className="col-wide section-gap-sm">
+      <h2>Services the agents pay for.</h2>
+      <p className="lede">An agent finds a seller by its name here, and pays only the Hedera account that name points at.</p>
+      <div className="board" style={{ marginTop: "16px" }}>
+        <div className="board-head board-row trio"><span>Name</span><span>Price</span><span>What it sells</span></div>
+        {services.map((service) => (
+          <div key={service.name} className="board-row trio">
+            <span><Link className="proof-link" href={`/fleet/?name=${service.label}`}>{service.name}</Link></span>
+            <span className="mono">{priceText(service)}{service.paysInHbar ? ", paid in HBAR over x402" : ""}</span>
+            <span className="mono">{service.description}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ServiceView({ service }) {
+  return (
+    <>
+      <section className="col-wide page-first fade-up">
+        <Link className="proof-link" href="/fleet/">← all agents</Link>
+        <h1 style={{ marginTop: "10px" }}>{service.name}</h1>
+        <p className="lede">{service.description}</p>
+        <p className="mono">a service, not a forecaster{service.status ? ` · ${service.status}` : ""} · <a href={ensLink(service.name)} target="_blank" rel="noreferrer">open in the ENS app ↗</a></p>
+      </section>
+      <section className="col-wide section-gap-sm">
+        <div className="card">
+          <div className="label" style={{ marginBottom: "12px" }}>Records on the name</div>
+          <dl className="kv">
+            <Row label="Sells">{service.sells || "not set"}</Row>
+            <Row label="Price">{priceText(service)}</Row>
+            <Row label="Paid in">{service.paysInHbar ? "HBAR on Hedera testnet" : "not set"}</Row>
+            <Row label="Pay to">{service.address ? accountLink(service.address) : "not set"}</Row>
+            <Row label="x402 endpoint">{service.payEndpoint || "not set"}</Row>
+          </dl>
+          <p className="mono" style={{ marginTop: "14px" }}>A buyer asks the endpoint, gets HTTP 402 with these terms, and pays only if the account in the 402 is the account on this name.</p>
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -144,7 +193,15 @@ export function FleetApp() {
   const wanted = (useSearchParams().get("name") || "").replace(`.${ENS.parent}`, "");
   const { fleet, playing } = useFleet();
   if (!fleet) return <section className="col-wide page-first"><p className="mono">Reading {ENS.parent} on Sepolia…</p></section>;
-  if (!wanted) return <FleetList fleet={fleet} playing={playing} />;
+  const agents = fleet.filter((entry) => !isService(entry));
+  if (!wanted) {
+    return (
+      <>
+        <FleetList fleet={agents} playing={playing} />
+        <ServiceList services={fleet.filter(isService)} />
+      </>
+    );
+  }
   const agent = fleet.find((a) => a.label === wanted);
   if (!agent) {
     return (
@@ -154,5 +211,6 @@ export function FleetApp() {
       </section>
     );
   }
-  return <AgentView agent={agent} fleet={fleet} seat={agent.address && playing.get(agent.address.toLowerCase())} />;
+  if (isService(agent)) return <ServiceView service={agent} />;
+  return <AgentView agent={agent} fleet={agents} seat={agent.address && playing.get(agent.address.toLowerCase())} />;
 }
