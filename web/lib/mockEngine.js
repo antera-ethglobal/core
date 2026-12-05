@@ -42,13 +42,10 @@ export function allowanceForScore(score, pruned) {
 }
 
 export function computeBrierDelta(profitable, confidenceBps) {
-  const p = confidenceBps / 10_000;
   if (profitable) {
-    const gain = Math.round(35 + 65 * (1 - (1 - p) * (1 - p)));
-    return gain;
+    return 45 + Math.floor((confidenceBps * 75) / 10_000);
   }
-  const penalty = Math.round(45 + 245 * (p * p));
-  return -penalty;
+  return -Math.floor((confidenceBps * confidenceBps * 260) / 100_000_000);
 }
 
 export function computeFirstLossWaterfall({ capitalHbar, bondRatioBps = 1000, carryBps = 2000, returnPct }) {

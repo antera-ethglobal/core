@@ -103,3 +103,70 @@ export function StatusTag({ agent }) {
 export function Empty({ children }) {
   return <div className="inset" style={{ textAlign: "center", padding: "22px" }}>{children}</div>;
 }
+
+export function Tip({ text }) {
+  if (!text) return null;
+  return (
+    <span className="tip-wrap">
+      <button type="button" className="tip-btn" aria-label={text}>
+        ?
+      </button>
+      <span className="tip-pop" role="tooltip">
+        {text}
+      </span>
+    </span>
+  );
+}
+
+export function VerifyBadge({ ok = true, label, tip }) {
+  return (
+    <span className="verify-ok">
+      <span className="verify-mark" style={!ok ? { color: "var(--ink-3)" } : undefined}>
+        {ok ? "✓" : "—"}
+      </span>
+      <span>{label}</span>
+      {tip ? <Tip text={tip} /> : null}
+    </span>
+  );
+}
+
+export function WeightBars({ items = [] }) {
+  if (!items.length) return <Empty>No active agents in registry.</Empty>;
+  return (
+    <div className="weight-list">
+      {items.map((item) => {
+        const pct = Math.max(0, Math.min(100, Number(item.weightPct || 0)));
+        return (
+          <div key={item.id || item.label} className="weight-row">
+            <span className={item.muted ? "mono" : "mono-ink"} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {item.label}
+            </span>
+            <div className="weight-track" aria-label={`${item.label}: ${pct}%`}>
+              <div
+                className={`weight-fill ${item.muted ? "muted" : ""}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <span className="mono" style={{ textAlign: "right" }}>
+              {pct.toFixed(1)}% {item.note ? `· ${item.note}` : ""}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SectionHeader({ tag, title }) {
+  return (
+    <div className="section-head">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="11" height="11" rx="2.5" stroke="var(--ink)" strokeWidth="1.2" />
+        <line x1="4.2" y1="7" x2="9.8" y2="7" stroke="var(--ink)" strokeWidth="1.2" />
+      </svg>
+      <h2>{title}</h2>
+      <span className="mono">{tag}</span>
+      <div className="section-rule" />
+    </div>
+  );
+}

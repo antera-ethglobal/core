@@ -21,20 +21,11 @@ import { StageStrip } from "./StageStrip";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { AgentScoreGrid } from "./AgentScoreGrid";
 import { LedgerPanel } from "./LedgerPanel";
+import { CollectiveLab } from "./CollectiveLab";
+import { SectionHeader } from "./ui";
 
-function SectionHeader({ tag, title }) {
-  return (
-    <div className="section-head">
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="11" height="11" rx="2.5" stroke="var(--ink)" strokeWidth="1.2" />
-        <line x1="4.2" y1="7" x2="9.8" y2="7" stroke="var(--ink)" strokeWidth="1.2" />
-      </svg>
-      <h2>{title}</h2>
-      <span className="mono">{tag}</span>
-      <div className="section-rule" />
-    </div>
-  );
-}
+
+const SERVICE_PORT = new URL(LIVE_COORDINATES.defaultServiceUrl).port;
 
 export function LabApp() {
   const [mode, setMode] = useState("mock");
@@ -139,7 +130,7 @@ export function LabApp() {
           setPulledPlugInSession(true);
           setServiceStatus({ online: false, checked: true });
           setServiceNotice(
-            "Worker service (:4040) terminated. Static client continues reading Hedera directly.",
+            `Worker service (:${SERVICE_PORT}) terminated. Static client continues reading Hedera directly.`,
           );
         }
       },
@@ -185,7 +176,7 @@ export function LabApp() {
       setPulledPlugInSession(true);
       setServiceStatus({ online: false, checked: true });
       setServiceNotice(
-        "Plug pulled: Node service (:4040) stopped. Browser continues tracking 0x16b directly on Hedera.",
+        `Plug pulled: Node service (:${SERVICE_PORT}) stopped. Browser continues tracking 0x16b directly on Hedera.`,
       );
     } catch {
       setServiceStatus({ online: false, checked: true });
@@ -434,7 +425,9 @@ export function LabApp() {
   };
 
   const isLive = mode === "live";
+  const isCollective = mode === "collective";
   const activeData = isLive ? liveSnap : mockState;
+
 
   const activeRounds = activeData?.rounds || [];
   const selectedRoundId = isLive ? selectedLiveRoundId : selectedMockRoundId;
@@ -471,13 +464,17 @@ export function LabApp() {
               <div className="label">Lab</div>
               <h1 style={{ fontSize: "32px", lineHeight: "38px", marginTop: "6px" }}>Watch a round, break things, check the proof.</h1>
               <p style={{ marginTop: "10px", maxWidth: "620px" }}>
-                <span className="ink">Simulator</span> runs entirely in your browser and spends nothing.{" "}
-                <span className="ink">Live</span> talks to the worker service and Hedera Testnet, including the pull-the-plug test.
+                <span className="ink">Simulator</span> tests single-agent bonds,{" "}
+                <span className="ink">Collective (5 agents)</span> lets five agents vote with bonds while the vault learns whom to trust, and{" "}
+                <span className="ink">Live</span> talks to the worker service and Hedera Testnet.
               </p>
             </div>
             <div className="mode-switch" role="tablist" aria-label="Lab mode">
-              <button type="button" className={`mode-btn ${!isLive ? "active" : ""}`} onClick={() => setMode("mock")}>
+              <button type="button" className={`mode-btn ${mode === "mock" ? "active" : ""}`} onClick={() => setMode("mock")}>
                 Simulator
+              </button>
+              <button type="button" className={`mode-btn ${isCollective ? "active" : ""}`} onClick={() => setMode("collective")}>
+                Collective (5 agents)
               </button>
               <button type="button" className={`mode-btn ${isLive ? "active" : ""}`} onClick={() => setMode("live")}>
                 Live · Testnet
@@ -486,6 +483,10 @@ export function LabApp() {
           </div>
         </section>
 
+        {isCollective ? (
+          <CollectiveLab />
+        ) : (
+          <>
         <section className="col-narrow" style={{ paddingTop: "40px" }}>
           <div>
             <BondBar
@@ -663,7 +664,7 @@ export function LabApp() {
 
                 <div className="inset">
                   <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
-                    <span className="label">Service layer (Node :4040)</span>
+                    <span className="label">Service layer (Node :{SERVICE_PORT})</span>
                     <span
                       className={`status-tag ${
                         serviceStatus.online ? "status-won" : "status-retired"
@@ -695,7 +696,7 @@ export function LabApp() {
                     Refresh Hedera State
                   </button>
                   <button type="button" className="btn-ghost" onClick={probeService}>
-                    Check Service (:4040)
+                    Check Service (:{SERVICE_PORT})
                   </button>
 
                   {serviceStatus.online ? (
@@ -740,7 +741,7 @@ export function LabApp() {
                         disabled={serviceBusy}
                         onClick={handleKillService}
                       >
-                        Pull the Plug (Kill :4040)
+                        Pull the Plug (Kill :{SERVICE_PORT})
                       </button>
                     </>
                   ) : (
@@ -1002,6 +1003,8 @@ export function LabApp() {
             }
           />
         </section>
+          </>
+        )}
 
       </main>
     </div>
