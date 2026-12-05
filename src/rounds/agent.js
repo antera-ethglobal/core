@@ -18,11 +18,17 @@ async function recoverProb(rounds, roundId, address, salt, commitHash) {
   return null;
 }
 
-function createAgent({ name, wallet, rounds, bondHbar, forecast, weibarsPerUnit, log, publish }) {
+function createAgent({ name, wallet, rounds, bondHbar, forecast, weibarsPerUnit, log, publish, pruneBelow }) {
   const address = wallet.address;
   const contract = rounds.connect(wallet);
   const bond = BigInt(Math.round(bondHbar * 1e8)) * weibarsPerUnit;
   const notes = new Map();
+  let satOut = false;
+
+  function sitOut() {
+    if (!satOut) log(name, "pruned on the contract: sitting out");
+    satOut = true;
+  }
 
   async function send(label, txPromise) {
     const receipt = await (await txPromise).wait();
@@ -56,7 +62,7 @@ function createAgent({ name, wallet, rounds, bondHbar, forecast, weibarsPerUnit,
     if ((await rounds.pending(address)) >= CLAIM_AT) await send("claim", contract.claim({ gasLimit: GAS.claim }));
     if (Number(status.phase) !== PHASE.Open) return;
     const entry = await rounds.entryOf(status.roundId, address);
-    if (entry.bond === 0n) return tryCommit(status, now, context);
+    if (entry.bond === 0n) return pruneBelow !== undefined && me.reputation < pruneBelow ? sitOut() : tryCommit(status, now, context);
     if (!entry.revealed) return tryReveal(status, now, entry);
   }
 

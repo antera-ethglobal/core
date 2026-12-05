@@ -84,7 +84,8 @@ async function main() {
   const fleet = [...ROSTER, JUDGE];
   const taken = fleet.map((member) => member.account);
   const spare = Object.keys(accounts).filter((role) => !taken.includes(role)).map((name) => ({ name }));
-  const ensStatus = fleetStatus({ file: ENS_FILE, rounds, pruneBelow: BigInt(deployment.config.pruneBelow), roster: [...fleet, ...spare], log });
+  const pruneBelow = BigInt(deployment.config.pruneBelow);
+  const ensStatus = fleetStatus({ file: ENS_FILE, rounds, pruneBelow, roster: [...fleet, ...spare], log });
   await ensStatus.sync();
   const named = await fleetNames({ file: ENS_FILE, roster: fleet, addressOf, log });
   const inFleet = (member) => named === null || named.has(member.name);
@@ -105,6 +106,7 @@ async function main() {
       weibarsPerUnit: net.weibarsPerUnit,
       log,
       publish: publisher(r.name, bus),
+      pruneBelow,
     });
   });
   for (const seat of await regrownSeats({ file: ENS_FILE, accounts, taken, room: FORECASTER_SEATS - agents.length, log })) {
@@ -118,6 +120,7 @@ async function main() {
       weibarsPerUnit: net.weibarsPerUnit,
       log,
       publish: publisher(seat.name, busFor(acct)),
+      pruneBelow,
     }));
   }
   const judgeAcct = accounts[JUDGE.account];
