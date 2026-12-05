@@ -13,26 +13,11 @@
   },
   "onboarding": "/llms.txt",
   "verifierCommand": "node scripts/verify-claims.js",
-  "agents": [
-    {
-      "name": "quant.alphadesk.eth",
-      "address": "0x99fa24b8743f19727d0da62c86e314242cce61f6",
-      "hederaAccountId": "0.0.11724285"
-    },
-    {
-      "name": "meanrev.alphadesk.eth",
-      "address": "0xc7926560810538ac589cdba90d67f166aba473ba",
-      "hederaAccountId": "0.0.11724286"
-    },
-    {
-      "name": "reckless.alphadesk.eth",
-      "address": "0xf28b572e213b96d34acde270e5f40b80a49a30f1",
-      "hederaAccountId": "0.0.11724287"
-    },
-    {
-      "name": "gen2-quant.alphadesk.eth",
-      "address": "0x4cdd8b98cd205cf241a2a87e5edefe690867cc6a",
-      "hederaAccountId": "0.0.11724290"
-    }
-  ]
+  "fleet": {
+    "ensParent": "antera.eth",
+    "ensChain": "eip155:11155111",
+    "roundsContract": "0xfA7Eb751E98Bd0b7344Ef540e703D687CBB505fF",
+    "roundsContractId": "0.0.11739184",
+    "page": "/fleet/"
+  }
 }
