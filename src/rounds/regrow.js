@@ -90,7 +90,7 @@ function planRegrow({ fleet, replaced, round, taken = new Set(), bondHbar, fundH
   if (!parent) throw new Error("no active agent with a known strategy to regrow from");
   const generation = parent.generation + 1;
   const child = childLabel(parent.strategy, generation, new Set([...taken, ...fleet.map((a) => a.label)]));
-  const { params, mutation } = strategyOf(parent.strategy).mutate(parent.params, `${replaced}:${round}`);
+  const { params, mutation } = strategyOf(parent.strategy).mutate(parent.params, `${replaced}:${child}`);
   const bond = bondHbar ?? parent.bondHbar;
   const root = fleet.find((a) => a.label === parent.strategy) || parent;
   return {

@@ -158,8 +158,8 @@ describe("regrowing the fleet", () => {
       child: "basis-g2",
       strategy: "basis",
       generation: 2,
-      params: { k: 20.99, deadband: 0 },
-      mutation: { k: { from: 25, to: 20.99 } },
+      params: { k: 27.97, deadband: 0 },
+      mutation: { k: { from: 25, to: 27.97 } },
       bondHbar: 1,
       fundHbar: 6,
       text: "basis text. Regrown from basis with changed parameters.",
@@ -169,6 +169,7 @@ describe("regrowing the fleet", () => {
     assert.equal(next.child, "basis-g3");
     assert.equal(next.parent, "basis-g2");
     assert.equal(next.bondHbar, 2);
+    assert.deepEqual(planRegrow({ fleet: FLEET, replaced: "trend", round: 99, bondHbar: 1 }).params, plan.params);
     assert.match(next.text, /^basis text\. Regrown from basis-g2/);
     assert.throws(() => planRegrow({ fleet: FLEET, replaced: "nobody", round: 13 }), /not a named agent/);
   });
@@ -224,7 +225,7 @@ describe("regrowing the fleet", () => {
     assert.deepEqual([sent.label, sent.address, sent.agentId], ["basis-g2", ADDRESS, 409]);
     const context = JSON.parse(sent.context);
     assert.deepEqual([context.strategy, context.parent, context.generation, context.replaces, context.bondHbar, context.status], ["basis", "basis.antera.eth", 2, "trend.antera.eth", 1, "active"]);
-    assert.deepEqual(context.params, { k: 20.99, deadband: 0 });
+    assert.deepEqual(context.params, { k: 27.97, deadband: 0 });
     assert.equal(consentSigner(sent.consent), ADDRESS);
     assert.equal(sent.consent.name, "basis-g2.antera.eth");
     assert.deepEqual(store.consents.read()["basis-g2"], sent.consent);
