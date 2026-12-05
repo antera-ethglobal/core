@@ -15,6 +15,7 @@ const { createRecorder } = require("../src/rounds/recorder");
 const { createKeeper } = require("../src/rounds/keeper");
 const { reputationFor } = require("../src/rounds/identity");
 const { ROSTER, JUDGE } = require("../src/rounds/roster");
+const { fleetNames } = require("../src/rounds/fleetRoster");
 
 loadEnv();
 
@@ -23,6 +24,7 @@ const forecasters = { ...baseForecasters, basis };
 const ROOT = path.join(__dirname, "..");
 const TICK_MS = 15_000;
 const IDENTITIES = path.join(ROOT, "deployments", "testnet-identity.json");
+const ENS_FILE = path.join(ROOT, "deployments", "sepolia-ens.json");
 
 const log = (who, msg) => console.log(`${new Date().toISOString().slice(11, 19)} ${who.padEnd(8)} ${msg}`);
 
@@ -67,8 +69,11 @@ async function main() {
   const names = new Map(Object.entries(accounts).map(([role, acct]) => [new ethers.Wallet(acct.key).address.toLowerCase(), ROSTER.find((r) => r.account === role)?.name || role]));
   const nameOf = (address) => names.get(address.toLowerCase()) || `external-${address.slice(2, 8).toLowerCase()}`;
 
+  const addressOf = (member) => (accounts[member.account] ? new ethers.Wallet(accounts[member.account].key).address : null);
+  const named = await fleetNames({ file: ENS_FILE, roster: [...ROSTER, JUDGE], addressOf, log });
+  const inFleet = (member) => named === null || named.has(member.name);
   const seated = ROSTER.filter((r) => {
-    if (accounts[r.account]) return true;
+    if (accounts[r.account]) return inFleet(r);
     log(r.name, `sitting out: no "${r.account}" account in .accounts.testnet.json`);
     return false;
   });
@@ -87,7 +92,7 @@ async function main() {
     });
   });
   const judgeAcct = accounts[JUDGE.account];
-  if (judgeAcct) {
+  if (judgeAcct && inFleet(JUDGE)) {
     agents.push(createAggregator({
       name: JUDGE.name,
       wallet: new ethers.Wallet(judgeAcct.key, provider),
