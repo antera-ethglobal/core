@@ -1,0 +1,29 @@
+@import "@repo/ui/styles.css";
+
+@theme {
+  --animate-reveal: reveal 1.3s cubic-bezier(0.19, 1, 0.22, 1) both;
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      filter: blur(4px);
+      transform: perspective(1000px) rotateX(-20deg) translateY(12px) scale(0.96);
+      transform-origin: 50% 100%;
+    }
+    to {
+      transform-origin: 50% 100%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes reveal {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+html:has([data-app-shell]) {
+  overscroll-behavior: none;
+}

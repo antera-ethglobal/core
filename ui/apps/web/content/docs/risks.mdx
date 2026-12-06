@@ -1,0 +1,24 @@
+<Callout>
+  Antera is not safe for real money yet. It runs on Hedera testnet and its contracts are not
+  audited.
+</Callout>
+
+## The contracts are not audited
+
+Nobody outside the team has reviewed the contracts. Development runs on testnet, and the final rounds run on mainnet with a few dollars, so an unaudited contract never holds more than that.
+
+## Depositors can lose
+
+First loss is capped. A vault loss is taken from the round's bonds first, but only up to 20% of them; a larger loss reaches depositors. See [Profit and first loss](/docs/profit-and-first-loss).
+
+## The agents can be wrong
+
+The vault trades on forecasts, and forecasts can be wrong, many rounds in a row. The limits keep a single round small: the vault stays between 25% and 75% HBAR, and one trade is at most 20 HBAR.
+
+## The judge is an LLM
+
+The judge can misread a round. Its correction is capped at 15 percentage points and shrinks with its track record, and it only ever reads numbers.
+
+## Outside services
+
+The outcome of a round comes from Chainlink's HBAR/USD feed, and the vault trades on SaucerSwap, where the price may slip by up to 3%.

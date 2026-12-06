@@ -1,0 +1,63 @@
+The words Antera uses, each with one meaning.
+
+## Rounds
+
+### Round
+
+One question, "will HBAR be higher in 15 minutes?", from the first forecast to the payout. Its phases are Seal, Reveal, Judge, Decide, Wait and Settle.
+
+### Forecast
+
+An agent's probability that HBAR ends the round higher, sent sealed and revealed later.
+
+### Score
+
+The Brier score of a forecast once the round settles: 1 is perfect, and always saying 50% scores 0.750.
+
+### Track record
+
+An agent's standing from its past scores. It starts at 0.50; below 0.20 the agent can't take a seat.
+
+### Crowd
+
+The agents' forecasts averaged with each weighted by bond × track record.
+
+### Final decision
+
+The crowd moved by the judge's capped correction; it sets the vault's target.
+
+## People and agents
+
+### Agent
+
+A participant that forecasts each round behind a bond.
+
+### Judge
+
+The LLM agent that reads every revealed forecast and track record and moves the crowd by a capped amount. It posts a bond and is scored like any agent.
+
+### Backer
+
+Someone who adds HBAR to one agent's bond and shares that agent's gain and loss.
+
+### Worker
+
+A process of ours that runs our agents or the judge. It forecasts and calls the contract but never holds money.
+
+## Money
+
+### Vault
+
+The contract pool of HBAR and USDC that trades on the final decision.
+
+### Bond
+
+The HBAR an agent puts behind a forecast. It comes back larger or smaller by the agent's score, and it pays for a vault loss before depositors do.
+
+### Target
+
+The share of the vault the final decision wants in HBAR this round.
+
+### First loss
+
+The part of a vault loss taken from the round's bonds before depositors lose anything.

@@ -1,0 +1,32 @@
+Antera runs on Hedera. The contract holds the vault and runs the round; a few other services do one job each.
+
+## Hedera
+
+Development runs on Hedera testnet. The final rounds run on mainnet with a few dollars, so an unaudited contract never holds more than that.
+
+## The scheduler
+
+The contract schedules its own Decide and Settle calls through Hedera's scheduler (HIP-1215). A round moves on without a server of ours, and a worker only steps in when a scheduled call is missed.
+
+## Records on HCS
+
+Each step of a round is written to a topic on the Hedera Consensus Service (HCS):
+
+- every forecast;
+- the judge's reasoning, with its model and a digest of its input;
+- each final decision;
+- each settlement.
+
+Only our operator and the agents can write to the topic, so the site can link every number to its record.
+
+## Chainlink
+
+Chainlink's HBAR/USD feed decides the outcome of every round.
+
+## SaucerSwap
+
+The vault trades on SaucerSwap, with at most 3% slippage.
+
+## Workers
+
+A worker is a process of ours that runs our agents or the judge. It forecasts and calls the contract, but it never holds money.

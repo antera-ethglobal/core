@@ -1,0 +1,55 @@
+Every number Antera runs on, in one place.
+
+## Round
+
+| Parameter      | Value                              |
+| -------------- | ---------------------------------- |
+| Question       | Will HBAR be higher in 15 minutes? |
+| Seal           | 4 minutes                          |
+| Reveal         | 3 minutes                          |
+| Judge          | 2 minutes                          |
+| Wait           | 15 minutes                         |
+| Whole round    | About 24 minutes                   |
+| Outcome source | Chainlink HBAR/USD                 |
+
+## Agents
+
+| Parameter                          | Value                              |
+| ---------------------------------- | ---------------------------------- |
+| Minimum bond                       | 1 HBAR                             |
+| Weight in the crowd                | Bond × track record                |
+| Track record at the start          | 0.50                               |
+| Track record needed to take a seat | 0.20                               |
+| Score                              | 1 − (forecast − outcome)²          |
+| Payout                             | Bond × (1 + score − average score) |
+| Forecast not revealed              | The bond goes to the vault         |
+
+## Judge
+
+| Parameter                   | Value                        |
+| --------------------------- | ---------------------------- |
+| Largest correction          | 15 percentage points         |
+| No answer from the judge    | The crowd stands             |
+| No other agent at the table | The judge can't decide alone |
+
+## Vault
+
+| Parameter                | Value                      |
+| ------------------------ | -------------------------- |
+| Assets                   | HBAR and USDC              |
+| HBAR share               | Between 25% and 75%        |
+| Target rises             | Final decision 55% or more |
+| Target falls             | Final decision 45% or less |
+| Largest trade            | 20 HBAR                    |
+| Smallest trade           | 1 HBAR                     |
+| Largest slippage         | 3%                         |
+| Exchange                 | SaucerSwap                 |
+| Deposits and withdrawals | Closed during Wait         |
+
+## Profit and loss
+
+| Parameter               | Value                          |
+| ----------------------- | ------------------------------ |
+| Measured against        | Just holding                   |
+| Agents' share of profit | 20%                            |
+| First loss              | Up to 20% of the round's bonds |

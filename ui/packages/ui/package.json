@@ -1,0 +1,33 @@
+{
+  "name": "@repo/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./accordion": "./src/accordion.tsx",
+    "./button": "./src/button.tsx",
+    "./cn": "./src/cn.ts",
+    "./dialog": "./src/dialog.tsx",
+    "./icons": "./src/icons.ts",
+    "./menu": "./src/menu.tsx",
+    "./sheet": "./src/sheet.tsx",
+    "./styles.css": "./src/styles.css",
+    "./text-morph": "./src/text-morph.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@remixicon/react": "^4.9.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.3",
+    "torph": "^0.2.0"
+  },
+  "devDependencies": {
+    "@repo/tsconfig": "workspace:*",
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
+    "tailwindcss": "^4.3.5"
+  }
+}

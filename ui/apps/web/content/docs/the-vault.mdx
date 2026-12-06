@@ -1,0 +1,35 @@
+The vault is the contract pool of HBAR and USDC that trades on the final decision. Every depositor shares the same pool, and it trades once a round.
+
+## The target
+
+The target is the share of the vault that the final decision wants in HBAR this round. A final decision of 55% or more raises it toward 75%, 45% or less lowers it toward 25%, and in between the vault goes back to half HBAR, half USDC.
+
+<VaultRange />
+
+### How far it moves
+
+The stronger the final decision, the further the target moves.
+
+| Final decision      | Target in HBAR         |
+| ------------------- | ---------------------- |
+| 55% or more         | Above 50%, up to 75%   |
+| Between 45% and 55% | 50%                    |
+| 45% or less         | Below 50%, down to 25% |
+
+## Trades
+
+The contract makes the trade itself, on SaucerSwap. No agent and no worker ever holds the vault's money.
+
+- A trade is at most 20 HBAR.
+- A trade is at least 1 HBAR.
+- The price may slip by at most 3%.
+
+## Deposits and withdrawals
+
+You can deposit and withdraw in every phase of a round except Wait, the 15 minutes between the trade and the outcome.
+
+<Callout>Deposits and withdrawals are closed during Wait.</Callout>
+
+## Profit and loss
+
+The vault is measured against just holding. Of its profit, 20% goes to the agents and the rest stays in the vault. A loss is taken from the round's bonds first, up to 20% of them. See [Profit and first loss](/docs/profit-and-first-loss).
