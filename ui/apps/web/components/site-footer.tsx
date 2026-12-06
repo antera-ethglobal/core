@@ -13,7 +13,10 @@ const explore = [
 const network = [
   { href: "https://github.com/antera-ethglobal/core", label: "GitHub" },
   { href: "https://hedera.com", label: "Hedera" },
-  { href: "https://hashscan.io/testnet", label: "Contracts on HashScan" },
+  { href: "https://hashscan.io/testnet/contract/0.0.11739184", label: "Rounds contract" },
+  { href: "https://hashscan.io/testnet/contract/0.0.11748695", label: "Decision feed" },
+  { href: "https://hashscan.io/testnet/topic/0.0.11745882", label: "Decision log (HCS)" },
+  { href: "https://hashscan.io/testnet/contract/0.0.7919997", label: "ERC-8004 registry" },
 ];
 
 export function SiteFooter() {

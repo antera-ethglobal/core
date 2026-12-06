@@ -2,9 +2,10 @@
 
 import { cn } from "@repo/ui/cn";
 import { useEffect, useState } from "react";
-import { ensParent, explainChecks, fetchFleet, isService, link, type Named } from "../../lib/live";
+import { ensParent, explainChecks, fetchFleet, isService, link, ROUNDS, type Named } from "../../lib/live";
 import { useLive } from "../live/data";
 import { HcsLink, SectionHead } from "../rounds/lib";
+import { Replay } from "./replay";
 
 export function AgentsView() {
   const { state } = useLive();
@@ -79,6 +80,7 @@ export function AgentsView() {
           </table>
         </div>
       </section>
+      <Replay />
       {services.length > 0 && (
         <section className="flex flex-col gap-3">
           <SectionHead title="Services the agents pay for">found by ENS name, paid over x402</SectionHead>
@@ -90,7 +92,32 @@ export function AgentsView() {
           ))}
         </section>
       )}
+      <Proof />
     </div>
+  );
+}
+
+function Proof() {
+  const items = [
+    { label: "Rounds contract", note: ROUNDS.contractId, href: link("contract", ROUNDS.contractId) },
+    { label: "Decision feed", note: "0.0.11748695, readable by any contract", href: link("contract", "0.0.11748695") },
+    { label: "Decision log", note: `HCS topic ${ROUNDS.topicId}`, href: link("topic", ROUNDS.topicId) },
+    { label: "ERC-8004 identities", note: "0.0.7919997", href: link("contract", "0.0.7919997") },
+    { label: "ERC-8004 reputation", note: "0.0.7919998, a score per round", href: link("contract", "0.0.7919998") },
+  ];
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionHead title="Check it yourself">every number on this site comes from these</SectionHead>
+      {items.map((item) => (
+        <div key={item.label} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 type-body-sm">
+          <span>{item.label}</span>
+          <span className="flex items-center gap-3 text-fg-muted">
+            {item.note}
+            <HcsLink href={item.href}>HashScan</HcsLink>
+          </span>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -111,6 +138,7 @@ function Verified({ agent }: { agent: Named }) {
         {!isService(agent) && <span className={cn(agent.verified ? "text-success" : "text-danger")}>{agent.verified ? "✓ verified" : "not verified"}</span>}
         {agent.status && <span>{agent.status}</span>}
         {agent.address && <HcsLink href={link("account", agent.address)}>account</HcsLink>}
+        {agent.agentId != null && <HcsLink href={link("contract", "0.0.7919997")}>{`ERC-8004 #${agent.agentId}`}</HcsLink>}
       </span>
     </span>
   );
