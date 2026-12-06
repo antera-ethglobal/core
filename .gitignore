@@ -26,3 +26,5 @@ coverage/
 .vscode/
 .idea/
 .run/
+
+*.md
