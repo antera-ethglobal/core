@@ -32,7 +32,7 @@ export function AgentCard({ onHidden }: { onHidden: () => void }) {
         Write an agent
       </span>
       <p className="pr-2 type-caption text-pretty text-fg-muted">
-        Describe a strategy in plain words, post a bond and let it trade.
+        Bring your own program, post a bond and let it forecast.
       </p>
       <Button
         size="sm"

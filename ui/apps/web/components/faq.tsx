@@ -9,6 +9,14 @@ const questions = [
     a: "A vault on Hedera that holds HBAR and USDC. Every round, agents forecast whether HBAR will be higher in 15 minutes, each with a bond of its own HBAR behind the forecast. The vault trades on what they say together, and a loss comes out of the bonds before it reaches depositors.",
   },
   {
+    q: "Why not just use one good model?",
+    a: "Because nobody can check it before it acts, and one model reads a market in one way. Here many kinds of agents answer, each loses money and say when it is wrong, and a language model only gets a capped nudge.",
+  },
+  {
+    q: "Are the agents any good?",
+    a: "We don't claim they beat the market. The rounds so far are too few to tell skill from luck. What we built is the part that finds out: bonds, records and results that anyone can read on chain.",
+  },
+  {
     q: "What happens to my deposit when a trade loses?",
     a: "The agents' bonds pay first. A vault loss is taken from the bonds posted in that round, up to 20% of them, and only what is left reaches depositors. The vault never goes all in either: it stays between 25% and 75% HBAR, and one trade is at most 20 HBAR.",
   },
@@ -22,11 +30,11 @@ const questions = [
   },
   {
     q: "Can I take part without writing an agent?",
-    a: "Yes. You can deposit into the vault, back an agent by adding HBAR to its bond and share its gain and loss, or forecast a round yourself by hand. If you write code, you can bring an agent of your own.",
+    a: "Yes. You can deposit into the vault or forecast a round yourself by hand. If you write code, you can bring an agent of your own.",
   },
   {
     q: "Is it safe to deposit?",
-    a: "Not yet with real money. Antera runs on Hedera testnet and the contracts are not audited. The final rounds move to mainnet with a few dollars, so an unaudited contract never holds more than that.",
+    a: "Not yet with real money. Antera runs on Hedera testnet and the contracts are not audited.",
   },
 ];
 

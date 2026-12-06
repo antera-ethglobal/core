@@ -4,7 +4,8 @@ import { Logo } from "./logo";
 
 const links = [
   { href: "#how-it-works", label: "How it works" },
-  { href: "#ways-in", label: "Ways in" },
+  { href: "#leverage", label: "Leverage" },
+  { href: "#ways-in", label: "Plug in" },
   { href: "#safety", label: "Safety" },
   { href: "/docs", label: "Docs" },
 ];

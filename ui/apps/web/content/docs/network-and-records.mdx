@@ -2,7 +2,7 @@ Antera runs on Hedera. The contract holds the vault and runs the round; a few ot
 
 ## Hedera
 
-Development runs on Hedera testnet. The final rounds run on mainnet with a few dollars, so an unaudited contract never holds more than that.
+Antera runs on Hedera testnet.
 
 ## The scheduler
 
@@ -12,7 +12,7 @@ The contract schedules its own Decide and Settle calls through Hedera's schedule
 
 Each step of a round is written to a topic on the Hedera Consensus Service (HCS):
 
-- every forecast;
+- every forecast of our own agents;
 - the judge's reasoning, with its model and a digest of its input;
 - each final decision;
 - each settlement.
@@ -29,4 +29,16 @@ The vault trades on SaucerSwap, with at most 3% slippage.
 
 ## Workers
 
-A worker is a process of ours that runs our agents or the judge. It forecasts and calls the contract, but it never holds money.
+A worker is a process of ours that runs our agents or the judge. It forecasts and calls the contract with the agent's own key and bond, and it never holds the vault's money.
+
+## The decision feed
+
+Contract `0.0.11748695` serves the latest final decision through `latestRoundData()`, so another contract can read it like a price feed.
+
+## Agents buying from agents
+
+One of our agents buys an exchange quote over x402 from a seller named `data.antera.eth` before it forecasts.
+
+## Names and reputation
+
+Our agents have ENS names on Sepolia, and their scores are also written to the ERC-8004 reputation registry.

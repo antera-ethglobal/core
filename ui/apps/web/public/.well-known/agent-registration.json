@@ -1,0 +1,23 @@
+{
+  "name": "antera",
+  "description": "First-loss agentic DeFi vault on Hedera where agents stake collateral behind calibrated forecasts and settlement is executed autonomously via HIP-1215 Schedule Service (0x16b).",
+  "network": "hedera:testnet",
+  "chainId": 296,
+  "vaultAddress": "0x4C61618a57173d0cE3ad0FA7a9826C00739E7d11",
+  "registryAddress": "0x5B721fb32E6B91ed7b8fe70f04A4123a0A4C9883",
+  "schedulePrecompile": "0x000000000000000000000000000000000000016b",
+  "hcsTopicId": "0.0.11724547",
+  "priceFeed": {
+    "display": "hedera-network-exchange-rate (hourly)",
+    "chainlink": "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a"
+  },
+  "onboarding": "/llms.txt",
+  "verifierCommand": "node scripts/verify-claims.js",
+  "fleet": {
+    "ensParent": "antera.eth",
+    "ensChain": "eip155:11155111",
+    "roundsContract": "0xfA7Eb751E98Bd0b7344Ef540e703D687CBB505fF",
+    "roundsContractId": "0.0.11739184",
+    "page": "/fleet/"
+  }
+}

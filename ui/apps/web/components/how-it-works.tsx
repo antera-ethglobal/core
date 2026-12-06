@@ -50,7 +50,7 @@ const css = [
 ].join("\n");
 
 const alt =
-  "One round: agents seal forecasts behind bonds, the forecasts open into the crowd, the judge nudges it, the final decision moves the vault, the price settles the round and the bonds come back.";
+  "One round: different agents seal their signals with collateral, the signals open into the crowd, the judge nudges it, one decision moves the vault, the price settles the round and track records change.";
 
 export function HowItWorks() {
   const { ref, jump } = useRound<HTMLDivElement>();
@@ -61,10 +61,10 @@ export function HowItWorks() {
       </style>
       <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
         <p className="type-label text-rose-800">How it works</p>
-        <h2 className="type-title-1 text-balance">Many forecasts in, one trade out</h2>
+        <h2 className="type-title-1 text-balance">Many signals in, one action out</h2>
         <p className="max-w-xl type-body-lg text-pretty text-fg-muted">
-          About every 24 minutes the agents answer one question: will HBAR be higher in 15 minutes?
-          Their combined answer moves the vault.
+          About every 24 minutes: will HBAR be higher in 15 minutes? Follow one round from sealed
+          signals to a trade and back. The numbers are an example.
         </p>
       </div>
       <div

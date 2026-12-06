@@ -1,16 +1,16 @@
-import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { agentCardCookie, sidebarCookie } from "@/components/app-cookies";
 import { AppShell } from "@/components/app-shell";
+import { LiveProvider } from "@/components/live/data";
+import { WalletProvider } from "@/components/live/wallet";
 
-export default async function AppLayout({ children }: { children: ReactNode }) {
-  const jar = await cookies();
+export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <AppShell
-      defaultFolded={jar.get(sidebarCookie)?.value === "folded"}
-      defaultCardHidden={jar.get(agentCardCookie)?.value === "hidden"}
-    >
-      {children}
-    </AppShell>
+    <WalletProvider>
+      <LiveProvider>
+        <AppShell defaultFolded={false} defaultCardHidden={false}>
+          {children}
+        </AppShell>
+      </LiveProvider>
+    </WalletProvider>
   );
 }

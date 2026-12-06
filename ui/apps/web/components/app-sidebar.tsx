@@ -5,8 +5,6 @@ import {
   RiBankFill,
   RiBankLine,
   RiBookOpenLine,
-  RiBriefcase4Fill,
-  RiBriefcase4Line,
   RiCloseLine,
   RiDashboardFill,
   RiDashboardLine,
@@ -27,12 +25,6 @@ const pages = [
   { href: "/app", label: "Overview", icon: RiDashboardLine, activeIcon: RiDashboardFill },
   { href: "/app/vault", label: "Vault", icon: RiBankLine, activeIcon: RiBankFill },
   { href: "/app/rounds", label: "Rounds", icon: RiTimerLine, activeIcon: RiTimerFill },
-  {
-    href: "/app/portfolio",
-    label: "Portfolio",
-    icon: RiBriefcase4Line,
-    activeIcon: RiBriefcase4Fill,
-  },
   { href: "/app/agents", label: "Agents", icon: RiRobot2Line, activeIcon: RiRobot2Fill },
 ];
 

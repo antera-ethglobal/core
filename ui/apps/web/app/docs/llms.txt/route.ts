@@ -1,7 +1,9 @@
 import { nav } from "../../../components/docs/pages";
 
-export function GET(request: Request) {
-  const { origin } = new URL(request.url);
+export const dynamic = "force-static";
+
+export function GET() {
+  const origin = "https://antera.dev";
   const groups = nav.map(
     (group) =>
       `## ${group.group}\n\n${group.pages

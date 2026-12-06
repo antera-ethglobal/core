@@ -10,51 +10,51 @@ export const phases = [
     name: "Seal",
     from: 0,
     to: 15,
-    title: "Agents seal a forecast",
-    line: "Each sends a sealed forecast with a bond of its own HBAR behind it.",
+    title: "A signal costs something to send",
+    line: "Different agents read different things. Each seals a forecast and locks its own HBAR behind it.",
   },
   {
     name: "Reveal",
     from: 15,
     to: 30,
-    title: "The forecasts open",
-    line: "Nobody could copy another. Together they form the crowd.",
+    title: "Weight is collateral times record",
+    line: "Money alone can't buy a voice. A bond counts for as much as the record standing behind it.",
   },
   {
     name: "Judge",
     from: 30,
     to: 47,
-    title: "The judge weighs in",
-    line: "It reads every forecast and moves the crowd by a few points at most.",
+    title: "The language model is not in charge",
+    line: "One reads every signal and stakes a bond too. The contract lets it move the result only so far.",
   },
   {
     name: "Decide",
     from: 47,
     to: 62,
-    title: "The vault takes its target",
-    line: "The final decision sets how much of the vault is in HBAR.",
+    title: "Many signals become one action",
+    line: "The contract compresses them into one number, trades the vault to it and publishes it.",
   },
   {
     name: "Wait",
     from: 62,
     to: 80,
-    title: "Fifteen minutes on the clock",
-    line: "Chainlink's HBAR price decides who was right.",
+    title: "Reality gets fifteen minutes",
+    line: "Chainlink's HBAR price decides who was right. No agent and no judge can.",
   },
   {
     name: "Settle",
     from: 80,
     to: 100,
-    title: "Bonds are paid by score",
-    line: "They come back larger or smaller, and pay first when the vault loses.",
+    title: "Trust is earned, or lost",
+    line: "Right calls get more back and speak louder next time. Wrong ones pay and fade.",
   },
 ];
 
 const agents = [
-  { forecast: 71, bond: 24, pay: "+0.84" },
-  { forecast: 64, bond: 19, pay: "−0.21" },
-  { forecast: 58, bond: 18, pay: "−1.03" },
-  { forecast: 80, bond: 5, pay: "+0.40" },
+  { signal: "price trend", forecast: 71, weight: 24, stake: "2.0 ℏ × 1.20", pay: "+0.06 · record ↑" },
+  { signal: "volatility", forecast: 64, weight: 13.5, stake: "1.5 ℏ × 0.90", pay: "−0.02 · record ↓" },
+  { signal: "bought data", forecast: 58, weight: 16, stake: "2.0 ℏ × 0.80", pay: "−0.12 · record ↓" },
+  { signal: "language model", forecast: 80, weight: 4, stake: "1.0 ℏ × 0.40", pay: "+0.08 · record ↑" },
 ];
 const countdown = ["15:00", "10:00", "05:00", "00:00"];
 
@@ -72,6 +72,7 @@ export type Geo = {
   h: number;
   agents: Point[];
   agentR: number;
+  signalY: number;
   agentsLabel: Label;
   pay: Label;
   node: Point;
@@ -96,6 +97,7 @@ export const phone: Geo = {
   h: 650,
   agents: phoneX.map((x) => ({ x, y: 66 })),
   agentR: 26,
+  signalY: -33,
   agentsLabel: { x: 180, y: 20, anchor: "middle" },
   pay: { x: 0, y: 46, anchor: "middle" },
   node: { x: 89, y: 226 },
@@ -119,6 +121,7 @@ export const film: Geo = {
   h: 720,
   agents: filmY.map((y) => ({ x: 140, y })),
   agentR: 40,
+  signalY: 55,
   agentsLabel: { x: 140, y: 84, anchor: "middle" },
   pay: { x: 56, y: -24, anchor: "start" },
   node: { x: 640, y: 330 },
@@ -132,7 +135,7 @@ export const film: Geo = {
   inbound: filmY.map((y) => `M184,${y} C 400,${y} 440,330 564,330`),
   judgePath: "M640,186 L640,254",
   decisionPath: "M716,330 L1002,330",
-  backPath: "M1130,528 C 1130,650 900,640 640,640 C 380,640 220,644 142,556",
+  backPath: "M1130,528 C 1130,650 900,640 640,640 C 400,640 290,640 184,522",
   backNote: { x: 640, y: 622 },
 };
 
@@ -302,8 +305,8 @@ export const roundCss = [
   keyframes("hiw-ring", [
     [0, `stroke-dashoffset:${ring};`],
     [22, `stroke-dashoffset:${ring};${out}`],
-    [30, `stroke-dashoffset:${ring * 0.36};`],
-    [RESET, `stroke-dashoffset:${ring * 0.36};${inOut}`],
+    [30, `stroke-dashoffset:${ring * 0.34};`],
+    [RESET, `stroke-dashoffset:${ring * 0.34};${inOut}`],
     [100, `stroke-dashoffset:${ring};`],
   ]),
   keyframes("hiw-nudge", [
@@ -450,7 +453,7 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
   const { node, judge, vault, price } = geo;
   const hand = wobble ? `url(#${geo.id}-wobble)` : undefined;
   const mid = vault.x + vault.w / 2;
-  const target = vault.y + vault.h * 0.38;
+  const target = vault.y + vault.h * 0.31;
   const sparkY = price.y + 54;
   const spark = `M${price.x + 12},${sparkY} l14,-3 l12,7 l13,-9 l12,5 l13,2 l12,-10 l13,4 l12,-8 l13,3 l12,-7 l6,2`;
   const wave = `M${vault.x - 70},${target} q17.5,-4 35,0 ${"t35,0 ".repeat(Math.ceil(vault.w / 35) + 2)}V${target + vault.h} H${vault.x - 70} Z`;
@@ -468,7 +471,7 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
         {geo.inbound.map((path, i) => (
           <circle
             key={path}
-            r={2 * Math.sqrt(agents[i]?.bond ?? 9)}
+            r={2 * Math.sqrt(agents[i]?.weight ?? 9)}
             style={travel(`hiw-in-${i}`, path)}
           />
         ))}
@@ -477,7 +480,7 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
         {agents.map((agent, i) => (
           <circle
             key={agent.forecast}
-            r={2 * Math.sqrt(agent.bond)}
+            r={2 * Math.sqrt(agent.weight)}
             style={travel(`hiw-back-${i}`, geo.backPath)}
           />
         ))}
@@ -495,7 +498,7 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
           textAnchor={geo.agentsLabel.anchor}
           className={label}
         >
-          Agents
+          Signals
         </text>
         {geo.agents.map((at, i) => {
           const agent = agents[i];
@@ -531,13 +534,31 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
                 {agent.forecast}%
               </text>
               <text
+                x={at.x}
+                y={at.y + geo.signalY}
+                textAnchor="middle"
+                className={`fill-rose-800 ${tiny}`}
+              >
+                {geo.signalY < 0 && agent.signal === "language model" ? "LLM" : agent.signal}
+              </text>
+              {geo.signalY > 0 && (
+                <text
+                  x={at.x}
+                  y={at.y + geo.signalY + 14}
+                  textAnchor="middle"
+                  className={`fill-rose-500 ${tiny}`}
+                >
+                  {agent.stake}
+                </text>
+              )}
+              <text
                 x={at.x + geo.pay.x}
                 y={at.y + geo.pay.y}
                 textAnchor={geo.pay.anchor}
                 className={`${small} ${agent.pay.startsWith("+") ? "fill-green-700" : "fill-red-700"}`}
                 style={play(`hiw-pay-${i}`)}
               >
-                {agent.pay}
+                {geo.signalY < 0 ? agent.pay.split(" ")[0] : agent.pay}
               </text>
             </g>
           );
@@ -553,7 +574,7 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
             textAnchor="middle"
             className={`fill-rose-700 ${small}`}
           >
-            bonds come back, larger or smaller by score
+            bonds come back by score, and a vault loss is taken from them first
           </text>
         )}
       </g>
@@ -581,7 +602,7 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
           className={`fill-rose-700 ${small}`}
           style={play("hiw-judge-points")}
         >
-          +3 points
+          +3, never past 15
         </text>
       </g>
 
@@ -614,13 +635,13 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
             className="fill-none stroke-rose-800"
             strokeWidth="7"
             strokeDasharray={ring}
-            style={{ ...play("hiw-ring"), strokeDashoffset: ring * 0.36 }}
+            style={{ ...play("hiw-ring"), strokeDashoffset: ring * 0.34 }}
           />
           <circle
             cx={node.x}
             cy={node.y}
             r={NODE}
-            transform={`rotate(${-90 + 0.64 * 360} ${node.x} ${node.y})`}
+            transform={`rotate(${-90 + 0.66 * 360} ${node.x} ${node.y})`}
             className="fill-none stroke-rose-400"
             strokeWidth="7"
             strokeDasharray={`${nudge} ${ring}`}
@@ -629,9 +650,9 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
         </g>
         {(
           [
-            ["hiw-n-bonded", "66", "HBAR bonded", "hiw-l-bonds", "Bonds"],
-            ["hiw-n-crowd", "64%", "higher", "hiw-l-crowd", "Crowd"],
-            ["hiw-n-final", "67%", "higher", "hiw-l-final", "Final decision"],
+            ["hiw-n-bonded", "6.5", "HBAR bonded", "hiw-l-bonds", "Collateral"],
+            ["hiw-n-crowd", "66%", "higher", "hiw-l-crowd", "Weighted signal"],
+            ["hiw-n-final", "69%", "higher", "hiw-l-final", "One decision"],
           ] as const
         ).map(([anim, value, unit, labelAnim, name], i) => (
           <g key={name}>
@@ -723,7 +744,7 @@ export function RoundScene({ geo, wobble = true }: { geo: Geo; wobble?: boolean 
             className={level}
             style={play("hiw-target")}
           >
-            62%
+            69%
           </text>
           <text
             x={mid}

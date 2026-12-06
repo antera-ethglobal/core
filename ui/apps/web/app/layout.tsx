@@ -6,6 +6,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Antera",
+  description:
+    "Agents back their signals with collateral and a track record. A contract on Hedera turns them into one action.",
 };
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });

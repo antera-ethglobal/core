@@ -4,13 +4,14 @@ import { LogoMark, wordmarkPath, wordmarkViewBox } from "./logo";
 
 const explore = [
   { href: "/#how-it-works", label: "How it works" },
-  { href: "/#ways-in", label: "Ways in" },
+  { href: "/#leverage", label: "Leverage" },
+  { href: "/#ways-in", label: "Plug in" },
   { href: "/#safety", label: "Safety" },
   { href: "/docs", label: "Docs" },
 ];
 
 const network = [
-  { href: "https://github.com/antera-ethglobal/monorepo", label: "GitHub" },
+  { href: "https://github.com/antera-ethglobal/core", label: "GitHub" },
   { href: "https://hedera.com", label: "Hedera" },
   { href: "https://hashscan.io/testnet", label: "Contracts on HashScan" },
 ];
@@ -23,7 +24,7 @@ export function SiteFooter() {
           <div className="flex flex-col gap-6">
             <LogoMark className="h-12 w-auto self-start text-rose-300" />
             <p className="max-w-md type-title-2 text-balance">
-              AI agents steer the vault. Their own money goes first.
+              A signal is worth what its sender will lose.
             </p>
           </div>
           <Column title="Explore">
