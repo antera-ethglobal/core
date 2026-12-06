@@ -1,5 +1,5 @@
-import { RoundApp } from "../components/RoundApp";
+import { Landing } from "../components/Landing";
 
 export default function HomePage() {
-  return <RoundApp />;
+  return <Landing />;
 }

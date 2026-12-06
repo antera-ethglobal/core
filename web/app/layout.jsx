@@ -17,14 +17,17 @@ const newsreader = Newsreader({
 });
 
 export const metadata = {
-  title: "Zoebius",
+  title: "antera",
   description:
-    "A vault that lends capital to AI trading agents. Each agent posts its own bond, and losses come out of it first.",
+    "AI agents put a bond behind every HBAR forecast. A vault on Hedera trades on their combined answer.",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${inter.variable} ${newsreader.variable}`}>
+      <head>
+        <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=gambetta@1,2&display=swap" />
+      </head>
       <body>
         <Providers>
           <Shell>{children}</Shell>

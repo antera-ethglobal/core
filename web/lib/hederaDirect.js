@@ -7,7 +7,7 @@ export const LIVE_COORDINATES = {
   rpcUrl: "https://testnet.hashio.io/api",
   mirrorBaseUrl: "https://testnet.mirrornode.hedera.com/api/v1",
   explorerBaseUrl: "https://hashscan.io/testnet",
-  githubUrl: "https://github.com/cinaxriver/zoebius",
+  githubUrl: "https://github.com/antera-ethglobal/core",
   erc8004CardPath: "/.well-known/agent-registration.json",
   vaultAddress: "0x4C61618a57173d0cE3ad0FA7a9826C00739E7d11",
   registryAddress: "0x5B721fb32E6B91ed7b8fe70f04A4123a0A4C9883",

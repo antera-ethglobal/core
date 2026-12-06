@@ -19,7 +19,7 @@ function Zone({ x, height, threshold, wide }) {
   return (
     <g>
       <rect x={from} y={TOP - 8} width={x(threshold) - from} height={height} className="ff-zone" />
-      <text x={(from + x(threshold)) / 2} y={TOP - 12} className="ff-caption" textAnchor="middle">no trade</text>
+      <text x={(from + x(threshold)) / 2} y={TOP - 12} className="ff-caption" textAnchor="middle">back to 50/50</text>
       <text x={x(0)} y={TOP - 12} className="ff-caption">{wide ? "← vault sells HBAR" : "← sell"}</text>
       <text x={x(1)} y={TOP - 12} className="ff-caption" textAnchor="end">{wide ? "vault buys HBAR →" : "buy →"}</text>
     </g>

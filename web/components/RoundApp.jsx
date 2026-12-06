@@ -2,16 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "./Providers";
-import { TxButton, VerifyBadge, fmt } from "./ui";
-import { LiveClock, LiveField, LivePrice, LiveScores } from "./RoundViz";
-import { Backtest } from "./Backtest";
-import { RepBar } from "./viz/RepBar";
-import { Ticker } from "./viz/Ticker";
-import { PnlBars } from "./viz/PnlBars";
-import { VaultBar } from "./viz/VaultBar";
+import { PageHead } from "./Shell";
+import { TxButton, fmt } from "./ui";
+import { LivePrice } from "./RoundViz";
+import { useRounds } from "./app/useRounds";
+import { ago, clock, moveOf, pct, resultAt, signed, tenth, timeOf } from "./app/format";
 import { nowSec } from "../lib/clock";
-import { explainChecks } from "../lib/ens";
-import { PHASES, ROUNDS, commitmentOf, encode, fetchRoundsState, hcsRecord, link, recoverProb, saltOf, scoreboard, secretMessage } from "../lib/rounds";
+import { payouts } from "../lib/rules";
+import { PHASES, ROUNDS, commitmentOf, encode, hcsRecord, link, recoverProb, saltOf, secretMessage } from "../lib/rounds";
 
 const STAGES = [
   { key: "seal", label: "Seal", text: "Agents lock a hidden forecast and a bond." },
@@ -22,30 +20,14 @@ const STAGES = [
   { key: "settle", label: "Settle", text: "Hedera closes the round on a fresh Chainlink price. Accurate agents are paid." },
 ];
 
-const clock = (sec) => (sec <= 0 ? "now" : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
-const pct = (v) => `${Math.round(v * 100)}%`;
-const ago = (sec) => (sec < 60 ? "just now" : `${Math.round(sec / 60)} min ago`);
 const AVERAGE_SCORE = 0.75;
 const backIfRight = (bond, prob) => bond * (1 + 1 - (1 - prob) ** 2 - AVERAGE_SCORE);
 const backIfWrong = (bond, prob) => bond * (1 + 1 - prob ** 2 - AVERAGE_SCORE);
-const timeOf = (sec) => new Date(sec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const resultAt = (s) => (s.phase === 2 ? s.settleAfter : s.decideAt + s.rules.horizonSec);
 
 function viewOf(r, threshold) {
   if (r.consensus >= threshold) return "rise";
   if (r.consensus <= 1 - threshold) return "fall";
   return "none";
-}
-
-function groupLine(r) {
-  if (!r.blend?.judge) return `${pct(r.consensus)} up`;
-  return `crowd ${pct(r.blend.crowd)} · judge ${pct(r.blend.judge)} → ${pct(r.consensus)} up`;
-}
-
-function moveOf(r) {
-  if (r.traded > 0) return `bought ${fmt(r.traded, 2)} HBAR with USDC`;
-  if (r.traded < 0) return `sold ${fmt(-r.traded, 2)} HBAR for USDC`;
-  return "no trade";
 }
 
 function stageOf(s, now) {
@@ -58,30 +40,6 @@ function stageOf(s, now) {
   }
   if (s.phase === 2) return now < s.settleAfter ? { key: "hold", until: s.settleAfter } : { key: "settle", until: 0 };
   return { key: s.running ? "seal" : "asleep", until: 0 };
-}
-
-function useRounds(account) {
-  const [state, setState] = useState(null);
-  const [error, setError] = useState("");
-  const [now, setNow] = useState(() => nowSec());
-  const refresh = useCallback(async () => {
-    try {
-      setState(await fetchRoundsState(account));
-      setError("");
-    } catch (e) {
-      setError(e.shortMessage || e.message || "Hedera Testnet is unreachable");
-    }
-  }, [account]);
-  useEffect(() => {
-    refresh();
-    const id = setInterval(refresh, 6000);
-    return () => clearInterval(id);
-  }, [refresh]);
-  useEffect(() => {
-    const id = setInterval(() => setNow(nowSec()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return { state, error, now };
 }
 
 function explain(key, active, current, s) {
@@ -97,35 +55,25 @@ function explain(key, active, current, s) {
   return active?.text;
 }
 
-function RoundCard({ s, stage, now }) {
+function PhaseRail({ s, stage }) {
   const current = s.rounds[0];
-  const active = STAGES.find((x) => x.key === stage.key);
-  const sealed = s.agents.filter((a) => a.sealed).length;
-  const revealed = s.agents.filter((a) => a.revealed).length;
+  const index = STAGES.findIndex((x) => x.key === stage.key);
+  const times = { seal: s.commitEnd, reveal: s.revealEnd, blend: s.decideAt, decide: s.decideAt, hold: resultAt(s), settle: resultAt(s) };
   return (
-    <div className="card">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "10px", flexWrap: "wrap" }}>
+    <div className="rail-part">
+      <div className="rail-head">
         <span className="label">Round #{s.roundId} · {PHASES[s.phase]}</span>
-        <a className="proof-link" href={link("contract", ROUNDS.contractId)} target="_blank" rel="noreferrer">contract {ROUNDS.contractId} ↗</a>
+        <a className="proof-link" href={link("contract", ROUNDS.contractId)} target="_blank" rel="noreferrer">contract ↗</a>
       </div>
-      <div style={{ marginTop: "14px", display: "flex", alignItems: "baseline", gap: "14px", flexWrap: "wrap" }}>
-        <span className="hero-num">{stage.key === "asleep" ? "Asleep" : active?.label}</span>
-        {stage.until ? <span className="hero-unit">next step in {clock(stage.until - now)}</span> : null}
-        {stage.key === "decide" || stage.key === "settle" ? <span className="hero-unit">waiting for Hedera to call the contract</span> : null}
-      </div>
-      <p style={{ marginTop: "6px" }}>{explain(stage.key, active, current, s)}</p>
-      <div style={{ marginTop: "18px" }}><LiveClock s={s} stage={stage} now={now} /></div>
-      <div className="metrics-grid" style={{ marginTop: "18px" }}>
-        <div><div className="label">Forecasts</div><div className="mono-ink">{sealed} sealed · {revealed} revealed</div></div>
-        <div><div className="label">Group says</div><div className="mono-ink">{current && s.phase >= 2 ? groupLine(current) : "hidden until reveal"}</div></div>
-        <div><div className="label">Vault move</div><div className="mono-ink">{current && s.phase >= 2 ? moveOf(current) : "not decided"}</div></div>
-        <div><div className="label">Chainlink HBAR/USD</div><div className="mono-ink">${fmt(s.price, 5)} · {ago(now - s.priceAt)}</div></div>
-      </div>
-      <div className="field-head">
-        <span className="label">Where each agent stands</span>
-        <span className="mono">dot size = bond × track record · hover a dot</span>
-      </div>
-      <LiveField s={s} />
+      <ol className="phases">
+        {STAGES.map((x, k) => (
+          <li key={x.key} className={index < 0 ? "" : k < index ? "done" : k === index ? "now" : ""}>
+            <span>{x.label}</span>
+            <span className="mono">{times[x.key] ? `${x.key === "decide" || x.key === "settle" ? "at" : "until"} ${timeOf(times[x.key])}` : ""}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mono">{explain(stage.key, STAGES[index], current, s)}</p>
     </div>
   );
 }
@@ -230,179 +178,206 @@ function PlayPanel({ s, stage, account }) {
   );
 }
 
-function VaultPanel({ s, account }) {
-  const { send, connect } = useWallet();
-  const [amount, setAmount] = useState("5");
-  const locked = s.phase === 2;
-  const me = s.mine;
+const isJudge = (a) => a.name === "judge";
+const forecastersOf = (agents) => agents.filter((a) => a.sealed && !isJudge(a));
+
+const crowdNow = (agents) => {
+  const shown = forecastersOf(agents).filter((a) => a.revealed);
+  const weight = shown.reduce((sum, a) => sum + a.bond * a.reputation, 0);
+  return weight ? shown.reduce((sum, a) => sum + a.bond * a.reputation * a.prob, 0) / weight : null;
+};
+
+function Summary({ s }) {
+  const done = s.rounds.filter((r) => r.phase === 3 && r.blend);
+  const right = done.filter((r) => (r.blend.crowd > 0.5) === r.up).length;
+  const pnl = done.reduce((sum, r) => sum + r.pnl, 0);
   return (
-    <div className="card" id="vault">
-      <div className="label">Put HBAR in the vault</div>
-      <div style={{ marginTop: "8px" }}>
-        <span className="hero-num"><Ticker value={s.nav} format={(v) => fmt(v, 2)} /></span>
-        <span className="hero-unit">HBAR in the vault</span>
-      </div>
-      <VaultBar hbar={s.principal} usdcHbar={Math.max(0, s.nav - s.principal)} target={s.phase === 2 ? s.rounds[0]?.target : null} />
-      <div className="pb-head"><span className="label">Each round against holding</span><span className="mono">HBAR · green gain · red loss · gray no trade</span></div>
-      <PnlBars rows={s.rounds.filter((r) => r.phase === 3).reverse().map((r) => ({ id: r.id, pnl: r.pnl, note: moveOf(r) }))} />
-      <p className="mono" style={{ marginTop: "6px" }}>
-        Losses are covered first by agents' bonds, up to {pct(s.rules.firstLoss)} of each. Profit against doing nothing: {pct(1 - s.rules.carry)} stays in the vault. One trade is capped at {s.rules.maxPosition} HBAR. Withdrawals pay out in HBAR.
-      </p>
-      {me ? <div className="mono-ink" style={{ marginTop: "10px" }}>Your share is worth {fmt(me.worth, 4)} HBAR</div> : null}
-      {!account ? (
-        <div style={{ marginTop: "12px" }}><TxButton label="Connect wallet" onRun={connect} /></div>
-      ) : (
-        <>
-          <div className="field-row">
-            <input className="input-clean mono-input" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
-            <span className="mono">HBAR</span>
-          </div>
-          <div style={{ marginTop: "12px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
-            <TxButton label="Deposit" disabled={locked || !(Number(amount) > 0)} onRun={() => send({ to: ROUNDS.address, data: encode("deposit"), valueHbar: amount })} hint={locked ? "Closed while a round is being held." : ""} />
-            {me && me.shares > 0n ? <TxButton primary={false} label="Withdraw all" disabled={locked} onRun={() => send({ to: ROUNDS.address, data: encode("withdraw", [me.shares]) })} /> : null}
-          </div>
-        </>
-      )}
+    <p className="summary">
+      <span><b>{done.length}</b> recent rounds settled</span>
+      <span>·</span>
+      <span>crowd right <b>{done.length ? pct(right / done.length) : "—"}</b></span>
+      <span>·</span>
+      <span>vault <b className={pnl >= 0 ? "up" : "down"}>{signed(pnl)} HBAR</b> vs holding</span>
+      <span>·</span>
+      <a className="proof-link" href={link("topic", ROUNDS.topicId)} target="_blank" rel="noreferrer">{s.hcsCount} records on HCS ↗</a>
+    </p>
+  );
+}
+
+function Figures({ s, stage, now }) {
+  const r = s.rounds[0];
+  const decided = r && s.phase >= 2;
+  const sealed = forecastersOf(s.agents);
+  const revealed = sealed.filter((a) => a.revealed);
+  const crowd = crowdNow(s.agents);
+  const vs = decided && r.entryPrice ? s.price / r.entryPrice - 1 : 0;
+  const tone = vs > 0 ? "up" : vs < 0 ? "down" : "";
+  const time = stage.until
+    ? { label: "Next step in", value: clock(stage.until - now) }
+    : { label: "Status", value: stage.key === "asleep" ? "Asleep" : "Hedera", unit: stage.key === "asleep" ? "" : "calling" };
+  const cells = decided
+    ? [
+        { label: "Final decision", value: tenth(r.consensus), unit: "higher" },
+        { label: "Vault target", value: pct(r.target), unit: "HBAR" },
+        { label: "Price vs entry", value: `${signed(vs * 100, 2)}%`, tone },
+        time,
+      ]
+    : [
+        { label: "Forecasts", value: stage.key === "seal" ? sealed.length : `${revealed.length} of ${sealed.length}`, unit: stage.key === "seal" ? "sealed" : "revealed" },
+        { label: "Crowd so far", value: crowd === null ? "Hidden" : tenth(crowd), unit: crowd === null ? "" : "higher" },
+        { label: "HBAR/USD", value: `$${fmt(s.price, 5)}`, unit: ago(now - s.priceAt) },
+        time,
+      ];
+  return (
+    <div className="figures">
+      {cells.map((c) => (
+        <div key={c.label}>
+          <div className="figure-label">{c.label}</div>
+          <span className={`figure ${c.tone || ""}`}>{c.value}</span> <span className="figure-unit">{c.unit}</span>
+        </div>
+      ))}
     </div>
   );
 }
 
-function AgentsTable({ s }) {
+function Lean({ p, strong }) {
   return (
-    <div className="board">
-      <div className="board-head board-row trio"><span>Agent</span><span>Track record</span><span>This round</span></div>
-      {s.agents.map((a) => (
-        <div key={a.address} className="board-row trio">
-          <span>
-            {a.ens ? (
-              <>
-                <a className="proof-link" href={`/fleet/?name=${a.ens.label}`}>{a.ens.name}</a>
-                <span className="mono" style={{ display: "block" }}>
-                  <VerifyBadge ok={a.ens.verified} label={a.ens.verified ? "verified" : "not verified"} tip={explainChecks(a.ens)} />
-                  {a.ens.status && a.ens.status !== "active" ? <> · {a.ens.status} on ENS</> : null}
-                  {a.ens.agentId ? (
-                    <> · <a href={link("contract", ROUNDS.reputationRegistryId)} target="_blank" rel="noreferrer">ERC-8004 #{a.ens.agentId} ↗</a></>
+    <span className="lean">
+      <span className={strong ? "lean-value strong" : "lean-value"}>{tenth(p)}</span>
+      <span className="lean-track">
+        <span className="lean-mid" />
+        <span className="lean-dot" style={{ left: `${p * 100}%` }} />
+      </span>
+    </span>
+  );
+}
+
+function AgentRows({ s }) {
+  const r = s.rounds[0];
+  const decided = r && s.phase >= 2;
+  const entrants = forecastersOf(s.agents);
+  const revealed = entrants.filter((a) => a.revealed);
+  const crowd = decided && r.blend ? r.blend.crowd : crowdNow(s.agents);
+  const lean = decided ? r.consensus : crowd;
+  const up = decided && r.entryPrice && s.price !== r.entryPrice ? s.price > r.entryPrice : (lean ?? 0.5) > 0.5;
+  const projected = new Map(
+    revealed.length ? payouts(revealed.map((a) => ({ address: a.address, bond: a.bond, prob: a.prob, rep: a.reputation })), up, 0).map((e) => [e.address, e.paid - e.bond]) : [],
+  );
+  return (
+    <section>
+      <div className="block-head">
+        <h2>Agents</h2>
+        <span>{revealed.length} of {entrants.length} revealed</span>
+      </div>
+      <div className="table-card">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th className="num">Bond</th>
+              <th>Forecast</th>
+              <th className="num">If it ends {up ? "higher" : "lower"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entrants.length === 0 ? (
+              <tr><td colSpan={4} className="soft">No forecast sealed in this round yet.</td></tr>
+            ) : null}
+            {entrants.map((a) => (
+              <tr key={a.address}>
+                <td>
+                  <a href={a.ens ? `/fleet/?name=${a.ens.label}` : link("account", a.address)}>{a.name}</a>
+                  {a.reason?.paid ? (
+                    <a className="paid" href={a.reason.paid.href} target="_blank" rel="noreferrer">paid {a.reason.paid.amountHbar} HBAR for data ↗</a>
                   ) : null}
-                  {" · "}<a href={link("account", a.address)} target="_blank" rel="noreferrer">account ↗</a>
-                </span>
-              </>
-            ) : (
-              <>
-                <a className="proof-link" href={link("account", a.address)} target="_blank" rel="noreferrer">{a.name}</a>
-                <span className="mono" style={{ display: "block" }}>no ENS name</span>
-              </>
-            )}
-          </span>
-          <RepBar rep={a.reputation} />
-          <span className="mono">
-            {a.revealed ? `${pct(a.prob)} up · ${fmt(a.bond, 1)} HBAR` : a.sealed ? `sealed · ${fmt(a.bond, 1)} HBAR` : "—"}
-            {a.reason ? (
-              <a className="rationale-line" style={{ marginTop: "4px" }} href={link("topic", ROUNDS.topicId)} target="_blank" rel="noreferrer">
-                {a.reason.model ? `${a.reason.model}: ` : ""}{a.reason.text}
-              </a>
-            ) : null}
-            {a.reason?.paid ? (
-              <a className="rationale-line" style={{ marginTop: "2px" }} href={a.reason.paid.href} target="_blank" rel="noreferrer">
-                bought over x402: {a.reason.paid.amountHbar} HBAR to {a.reason.paid.seller} for this quote ↗
-              </a>
-            ) : null}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const score = (v) => (v === null ? "—" : v.toFixed(3));
-
-function Score({ label, value, note }) {
-  return (
-    <div>
-      <div className="label">{label}</div>
-      <div className="score-num">{typeof value === "number" ? <Ticker value={value} format={(v) => v.toFixed(3)} /> : value}</div>
-      {note ? <div className="mono">{note}</div> : null}
-    </div>
-  );
-}
-
-function Scoreboard({ s }) {
-  const b = scoreboard(s.rounds);
-  if (b.rounds === 0) return null;
-  return (
-    <div className="card">
-      <div className="label">Who forecasts better? Last {b.rounds} settled rounds</div>
-      <p style={{ marginTop: "6px" }}>
-        Brier score: 1.000 is perfect, 0.750 is always saying 50%. <span className="ink">Higher is better.</span>
-      </p>
-      <div className="viz-legend mono" style={{ marginTop: "16px" }}>
-        <span><i className="crowd" />crowd</span>
-        <span><i className="judge" />LLM judge</span>
-        <span><i />final decision</span>
-        <span>running average after each round</span>
+                </td>
+                <td className="num">{fmt(a.bond, 1)}</td>
+                <td title={a.reason?.text || ""}>{a.revealed ? <Lean p={a.prob} /> : <span className="soft">Sealed</span>}</td>
+                <td className={`num ${!projected.has(a.address) ? "soft" : projected.get(a.address) >= 0 ? "up" : "down"}`}>
+                  {projected.has(a.address) ? signed(projected.get(a.address)) : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>Crowd</th>
+              <td className="num soft">{fmt(revealed.reduce((sum, a) => sum + a.bond, 0), 1)}</td>
+              <td>{crowd === null ? <span className="soft">Hidden until reveal</span> : <Lean p={crowd} />}</td>
+              <td />
+            </tr>
+            <tr className="final">
+              <th>Final decision</th>
+              <td />
+              <td>{decided ? <Lean p={r.consensus} strong /> : <span className="soft">At {timeOf(s.decideAt)}</span>}</td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
       </div>
-      <LiveScores s={s} />
-      <div className="metrics-grid" style={{ marginTop: "16px" }}>
-        <Score label="Crowd" value={b.crowd} note="bond × track record" />
-        <Score label="LLM judge" value={b.judgeOnJudged ?? "—"} note={`crowd ${score(b.crowdOnJudged)} in the same ${b.judgedRounds} rounds`} />
-        <Score label="Final decision" value={b.final} note="crowd + bounded judge" />
-        <Score label="Vault vs holding" value={`${b.vaultVsHold >= 0 ? "+" : ""}${fmt(b.vaultVsHold, 3)}`} note="HBAR, after swap fees" />
-      </div>
-    </div>
+    </section>
   );
 }
 
-function History({ s }) {
+function Judge({ s }) {
+  const r = s.rounds.find((x) => x.note?.text);
+  return (
+    <section>
+      <div className="block-head">
+        <h2>The judge{r ? ` · round #${r.id}` : ""}</h2>
+        {r?.hcs.decision ? <a className="proof-link" href={hcsRecord(r.hcs.decision)} target="_blank" rel="noreferrer">On HCS ↗</a> : null}
+      </div>
+      {r ? <blockquote className="quote">{r.note.text}</blockquote> : <p className="soft">Reads the forecasts after the reveal window.</p>}
+    </section>
+  );
+}
+
+function Past({ s }) {
   const done = s.rounds.filter((r) => r.phase >= 3);
-  if (done.length === 0) return <div className="inset" style={{ textAlign: "center", padding: "18px" }}>The first round has not settled yet.</div>;
   return (
-    <div className="rounds">
-      {done.map((r) => (
-        <div key={r.id} className="round-row">
-          <span className={`status-tag ${r.phase === 4 ? "status-retired" : r.pnl >= 0 ? "status-won" : "status-slashed"}`}>{r.phase === 4 ? "VOID" : r.traded > 0 ? "BUY" : r.traded < 0 ? "SELL" : "HOLD"}</span>
-          <span className="mono">#{r.id}</span>
-          <div className="round-main">
-            {r.phase === 4 ? <div>Voided: {r.agents.length === 0 ? "nobody played, so the loop paused" : "no revealed forecast or no fresh price"}.</div> : <div>Group said <span className="ink">{groupLine(r)}</span> · price went {r.up ? "up" : "down"} (${fmt(r.entryPrice, 5)} → ${fmt(r.exitPrice, 5)})</div>}
-            <div className="mono">{r.agents.length} agents · {r.traded !== 0 ? `${moveOf(r)} · ${r.pnl >= 0 ? "+" : ""}${fmt(r.pnl, 4)} HBAR against doing nothing` : "no trade"}</div>
-            {r.hcs.decision || r.hcs.outcome ? (
-              <div className="rationale-line">
-                on HCS:{" "}
-                {[["decision", r.hcs.decision], ["outcome", r.hcs.outcome]].filter(([, n]) => n).map(([kind, n]) => (
-                  <a key={kind} className="proof-link" style={{ marginRight: "10px" }} href={hcsRecord(n)} target="_blank" rel="noreferrer">{kind} #{n} ↗</a>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ))}
-    </div>
+    <section>
+      <div className="block-head">
+        <h2>Past rounds</h2>
+      </div>
+      <table className="table plain">
+        <thead>
+          <tr>
+            <th>Round</th>
+            <th>Outcome</th>
+            <th>Crowd</th>
+            <th>Vault</th>
+            <th className="num">Vault vs holding</th>
+          </tr>
+        </thead>
+        <tbody>
+          {done.map((r) => (
+            <tr key={r.id}>
+              <td>{r.hcs.outcome ? <a className="proof-link" href={hcsRecord(r.hcs.outcome)} target="_blank" rel="noreferrer">#{r.id} ↗</a> : `#${r.id}`}</td>
+              <td>{r.phase === 4 ? "Voided" : r.up ? "↑ Higher" : "↓ Lower"}</td>
+              <td className="soft">{r.phase === 4 || !r.blend ? "—" : (r.blend.crowd > 0.5) === r.up ? "Right" : "Wrong"}</td>
+              <td className="soft">{r.phase === 4 ? "—" : moveOf(r)}</td>
+              <td className={`num ${r.pnl >= 0 ? "up" : "down"}`}>{r.phase === 4 ? "—" : `${signed(r.pnl, 4)} HBAR`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
-const ROLES = [
-  { href: "#play", title: "Forecast", text: "Pick a chance, bond 1 HBAR, see your result in about 25 minutes.", cta: "Forecast this round" },
-  { href: "/build/", title: "Bring an agent", text: "Your model plays every round on its own and builds a track record.", cta: "Read the agent guide" },
-  { href: "#vault", title: "Back the vault", text: "Deposit HBAR. Agents' bonds take losses first; you keep 80% of the profit.", cta: "See the vault" },
-];
-
-function Roles() {
+function Decided({ s }) {
+  const r = s.rounds.find((x) => x.blend && (x.phase === 2 || x.phase === 3));
+  if (!r) return null;
+  const { crowd, judge } = r.blend;
+  const points = (r.consensus - crowd) * 100;
   return (
-    <div className="roles">
-      {ROLES.map((r) => (
-        <a key={r.title} className="role" href={r.href}>
-          <span className="ink">{r.title}</span>
-          <span>{r.text}</span>
-          <span className="role-cta">{r.cta} →</span>
-        </a>
-      ))}
-    </div>
-  );
-}
-
-function Pulse({ s }) {
-  return (
-    <div className="pulse-row mono" style={{ marginBottom: "18px" }}>
-      <span className={`pulse-dot ${s.running ? "" : "idle"}`} />
-      <span>{s.running ? "live" : "paused"} · round #{s.roundId} · {s.agents.length} agents · {s.hcsCount} records on HCS</span>
+    <div className="rail-part">
+      <h2>How the vault decided · #{r.id}</h2>
+      <dl className="decided">
+        <div><dt>Crowd</dt><dd>{tenth(crowd)}</dd></div>
+        <div><dt>Judge</dt><dd>{judge === null ? "silent" : `${signed(points, 1)} pts`}</dd></div>
+        <div><dt>Final decision</dt><dd>{tenth(r.consensus)} → {pct(r.target)} HBAR</dd></div>
+      </dl>
     </div>
   );
 }
@@ -410,40 +385,47 @@ function Pulse({ s }) {
 export function RoundApp() {
   const { account } = useWallet();
   const { state: s, error, now } = useRounds(account);
-  if (!s) return <section className="col-wide page-first"><p className="mono">{error || "Reading the contract on Hedera Testnet…"}</p></section>;
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (window.location.hash === "#play") setPlaying(true);
+  }, []);
+  if (!s) return <><PageHead title="Rounds" /><div className="app-body"><p className="mono">{error || "Reading the contract on Hedera Testnet…"}</p></div></>;
   const stage = stageOf(s, now);
   return (
     <>
-      <section className="col-wide page-first fade-up">
-        <Pulse s={s} />
-        <h1>Will HBAR be higher in {Math.round(s.rules.horizonSec / 60)} minutes?</h1>
-        <p className="lede">
-          Say how likely, and put HBAR behind it. <span className="ink">Forecast better than the room and you get back more than you put in.</span> A vault of HBAR and USDC trades on what the group expects, and Hedera itself runs every step of the round.
-        </p>
-        <Roles />
-        <div style={{ marginTop: "24px" }}><RoundCard s={s} stage={stage} now={now} /></div>
-        {error ? <p className="mono" style={{ color: "var(--loss)", marginTop: "8px" }}>{error}</p> : null}
-        <div style={{ marginTop: "14px" }}><Scoreboard s={s} /></div>
-        <div style={{ marginTop: "14px" }}><Backtest /></div>
-      </section>
-      <section className="col-wide section-gap-sm">
-        <div className="play-grid">
-          <PlayPanel s={s} stage={stage} account={account} />
-          <VaultPanel s={s} account={account} />
+      <PageHead title="Rounds" />
+      <div className="app-body fade-up">
+        <Summary s={s} />
+        <div className="split">
+          <div className="split-main">
+            <section>
+              <div className="question-row">
+                <div>
+                  <div className="figure-label">Round {s.roundId}</div>
+                  <h1 className="question">Will HBAR be higher in {Math.round(s.rules.horizonSec / 60)} minutes?</h1>
+                </div>
+                <button type="button" className="launch" onClick={() => setPlaying((v) => !v)}>{playing ? "Close" : "Forecast this round"}</button>
+              </div>
+              <Figures s={s} stage={stage} now={now} />
+              <div hidden={!playing}>
+                <PlayPanel s={s} stage={stage} account={account} />
+              </div>
+              {error ? <p className="mono down">{error}</p> : null}
+            </section>
+            <AgentRows s={s} />
+            <Judge s={s} />
+            <Past s={s} />
+          </div>
+          <aside className="rail">
+            <PhaseRail s={s} stage={stage} />
+            <div className="rail-part">
+              <div className="rail-head"><h2>HBAR/USD</h2><span className="mono">${fmt(s.price, 5)}</span></div>
+              <LivePrice s={s} />
+            </div>
+            <Decided s={s} />
+          </aside>
         </div>
-      </section>
-      <section className="col-wide section-gap-sm">
-        <div className="section-head"><h2>Price</h2><span className="mono">Chainlink HBAR/USD, last 40 updates · the referee of every round</span><div className="section-rule" /></div>
-        <div className="card"><LivePrice s={s} /></div>
-      </section>
-      <section className="col-wide section-gap-sm">
-        <div className="section-head"><h2>Agents</h2><span className="mono">ranked by track record</span><div className="section-rule" /></div>
-        <AgentsTable s={s} />
-      </section>
-      <section className="col-wide section-gap-sm">
-        <div className="section-head"><h2>Past rounds</h2><a className="proof-link" href={link("topic", ROUNDS.topicId)} target="_blank" rel="noreferrer">every forecast, decision and outcome on HCS ↗</a><div className="section-rule" /></div>
-        <History s={s} />
-      </section>
+      </div>
     </>
   );
 }

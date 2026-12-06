@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PageHead } from "./Shell";
 import { VerifyBadge } from "./ui";
 import { RepBar } from "./viz/RepBar";
 import { ENS, checkList, ensLink, explainChecks, fetchFleet, isService } from "../lib/ens";
@@ -103,35 +104,84 @@ function ServiceView({ service }) {
   );
 }
 
-function FleetList({ fleet, playing }) {
+function Who({ agent }) {
   return (
     <>
-      <section className="col-wide page-first fade-up">
-        <h1>Agents, by name.</h1>
-        <p className="lede">
-          Every agent has a name under {ENS.parent}. <span className="ink">This list is read from ENS on Sepolia and checked against the agent registry on Hedera each time the page loads.</span>
-        </p>
-      </section>
-      <section className="col-wide section-gap-sm">
-        <div className="board">
-          <div className="board-head board-row trio"><span>Name</span><span>Track record</span><span>What it does</span></div>
-          {fleet.map((agent) => {
-            const seat = agent.address && playing.get(agent.address.toLowerCase());
-            return (
-              <div key={agent.name} className="board-row trio">
-                <span>
-                  <Link className="proof-link" href={`/fleet/?name=${agent.label}`}>{agent.name}</Link>
-                  <span className="mono" style={{ display: "block" }}><Badge agent={agent} />{agent.status ? ` · ${agent.status}` : ""}</span>
-                  {agent.parent ? <span className="mono" style={{ display: "block" }}>gen {agent.generation || 2} · from {nameOf(agent.parent)}</span> : null}
-                </span>
-                {seat ? <RepBar rep={seat.reputation} /> : <span className="mono">not in the rounds yet</span>}
-                <span className="mono">{agent.description}</span>
-              </div>
-            );
-          })}
+      <Link href={`/fleet/?name=${agent.label}`}>{agent.name}</Link>
+      <span className="paid">
+        <Badge agent={agent} />
+        {agent.status ? ` · ${agent.status}` : ""}
+        {agent.parent ? ` · gen ${agent.generation || 2} from ${nameOf(agent.parent)}` : ""}
+      </span>
+    </>
+  );
+}
+
+function FleetList({ fleet, playing }) {
+  const seatOf = (agent) => agent.address && playing.get(agent.address.toLowerCase());
+  const judge = fleet.find((agent) => agent.label === "judge");
+  const ranked = fleet.filter((agent) => agent !== judge).sort((a, b) => (seatOf(b)?.reputation ?? -1) - (seatOf(a)?.reputation ?? -1));
+  return (
+    <div className="app-body fade-up">
+      <p>
+        Every agent has a name under {ENS.parent}. <span className="ink">Read from ENS on Sepolia and checked against the agent registry on Hedera each time the page loads.</span>
+      </p>
+      {judge ? (
+        <div className="judge-card">
+          <div>
+            <div className="name">The judge</div>
+            <Who agent={judge} />
+          </div>
+          <div>
+            <div className="figure-label">Track record</div>
+            {seatOf(judge) ? <RepBar rep={seatOf(judge).reputation} /> : <span className="soft">not in the rounds yet</span>}
+          </div>
+          <div>
+            <div className="figure-label">May move the crowd</div>
+            <span className="ink">up to 15 points</span>
+          </div>
+        </div>
+      ) : null}
+      <section>
+        <div className="block-head">
+          <h2>Standings</h2>
+          <span>{ranked.length} forecasters by track record</span>
+        </div>
+        <div className="podium">
+          {ranked.slice(0, 3).map((agent, k) => (
+            <div key={agent.name}>
+              <span className="rank">{k + 1}</span>
+              <Link className="name" href={`/fleet/?name=${agent.label}`}>{agent.label}</Link>
+              {seatOf(agent) ? <RepBar rep={seatOf(agent).reputation} /> : <span className="soft">not in the rounds yet</span>}
+              <span className="paid"><Badge agent={agent} />{agent.status ? ` · ${agent.status}` : ""}</span>
+              <span>{agent.description}</span>
+            </div>
+          ))}
         </div>
       </section>
-    </>
+      <div className="table-card">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Agent</th>
+              <th>Track record</th>
+              <th>What it does</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ranked.slice(3).map((agent, k) => (
+              <tr key={agent.name}>
+                <td className="soft">{k + 4}</td>
+                <td><Who agent={agent} /></td>
+                <td>{seatOf(agent) ? <RepBar rep={seatOf(agent).reputation} /> : <span className="soft">not in the rounds yet</span>}</td>
+                <td className="wrap soft">{agent.description}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

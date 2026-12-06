@@ -747,7 +747,7 @@ export function LabApp() {
                   ) : (
                     <span className="mono">
                       Optional worker cmd: <span className="mono-ink">npm run service</span> (in
-                      zoebius/web)
+                      core/web)
                     </span>
                   )}
                 </div>

@@ -9,11 +9,11 @@ export const COLLECTIVE_RULES = {
 };
 
 const AGENTS = [
-  { id: "llm", name: "llm.zoebius.eth", role: "Buys an x402 data feed and asks an LLM", stakeHbar: 1.2 },
-  { id: "trend", name: "trend.zoebius.eth", role: "Follows the recent direction", stakeHbar: 1.0 },
-  { id: "meanrev", name: "meanrev.zoebius.eth", role: "Bets on a pullback", stakeHbar: 0.8 },
-  { id: "vol", name: "vol.zoebius.eth", role: "Stays near 50% when the market is noisy", stakeHbar: 0.6 },
-  { id: "echo", name: "echo.zoebius.eth", role: "Copies the last consensus, louder", stakeHbar: 0.9 },
+  { id: "llm", name: "llm.antera.eth", role: "Buys an x402 data feed and asks an LLM", stakeHbar: 1.2 },
+  { id: "trend", name: "trend.antera.eth", role: "Follows the recent direction", stakeHbar: 1.0 },
+  { id: "meanrev", name: "meanrev.antera.eth", role: "Bets on a pullback", stakeHbar: 0.8 },
+  { id: "vol", name: "vol.antera.eth", role: "Stays near 50% when the market is noisy", stakeHbar: 0.6 },
+  { id: "echo", name: "echo.antera.eth", role: "Copies the last consensus, louder", stakeHbar: 0.9 },
 ];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));

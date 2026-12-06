@@ -2,14 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
+import { Logo } from "./Logo";
 import { useLive, useTheme, useWallet } from "./Providers";
 import { explorer, short } from "../lib/chain";
 import { LIVE_COORDINATES } from "../lib/hederaDirect";
 import { ROUNDS } from "../lib/rounds";
 
 const NAV = [
-  { href: "/", label: "Live round" },
+  { href: "/overview/", label: "Overview" },
+  { href: "/vault/", label: "Vault" },
+  { href: "/rounds/", label: "Rounds" },
   { href: "/fleet/", label: "Agents" },
   { href: "/build/", label: "Build an agent" },
   { href: "/mock/", label: "Simulation" },
@@ -55,24 +59,85 @@ function WalletButton() {
   );
 }
 
+function Brand() {
+  return (
+    <Link href="/" className="brand" aria-label="antera home">
+      <Logo />
+      <span className="testnet-tag">testnet</span>
+    </Link>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="footer-wrap">
+      <div className="footer-top">
+        <span className="mono">Hedera Testnet · direct Mirror Node + RPC · no keys in browser</span>
+        <span className="mono">
+          <a className="proof-link" href={explorer("contract", ROUNDS.contractId)} target="_blank" rel="noreferrer">
+            contract {ROUNDS.contractId} ↗
+          </a>{" "}
+          ·{" "}
+          <a className="proof-link" href={explorer("topic", ROUNDS.topicId)} target="_blank" rel="noreferrer">
+            HCS {ROUNDS.topicId} ↗
+          </a>{" "}
+          ·{" "}
+          <a className="proof-link" href={explorer("contract", ROUNDS.decisionFeedId)} target="_blank" rel="noreferrer">
+            decision feed {ROUNDS.decisionFeedId} ↗
+          </a>{" "}
+          ·{" "}
+          <a className="proof-link" href={explorer("contract", ROUNDS.reputationRegistryId)} target="_blank" rel="noreferrer">
+            ERC-8004 reputation ↗
+          </a>{" "}
+          ·{" "}
+          <a className="proof-link" href="/llms.txt" target="_blank" rel="noreferrer">
+            llms.txt ↗
+          </a>{" "}
+          ·{" "}
+          <a className="proof-link" href={LIVE_COORDINATES.githubUrl} target="_blank" rel="noreferrer">
+            GitHub ↗
+          </a>
+        </span>
+      </div>
+    </footer>
+  );
+}
+
+export function PageHead({ title }) {
+  const [slot, setSlot] = useState(null);
+  useEffect(() => {
+    setSlot(document.getElementById("page-title"));
+  }, []);
+  return slot ? createPortal(<h1>{title}</h1>, slot) : null;
+}
+
 export function Shell({ children }) {
   const pathname = usePathname() || "/";
   const { theme, setTheme } = useTheme();
   const { snap, loading, refresh, nowSec } = useLive();
   const ageSec = snap?.fetchedAt ? Math.max(0, Math.floor((nowSec * 1000 - snap.fetchedAt) / 1000)) : null;
 
-  return (
-    <div className="shell">
-      <header className="topbar">
-        <Link href="/" className="brand">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <rect x="1.5" y="1.5" width="15" height="15" rx="3.5" stroke="var(--ink)" strokeWidth="1.3" />
-            <line x1="5.5" y1="1.5" x2="5.5" y2="16.5" stroke="var(--ink)" strokeWidth="1.3" />
-          </svg>
-          <span>Zoebius</span>
-          <span className="testnet-tag">testnet</span>
-        </Link>
+  if (pathname === "/") {
+    return (
+      <div className="shell">
+        <header className="topbar">
+          <Brand />
+          <nav className="nav">
+            <a className="nav-link" href="#how">How it works</a>
+            <Link className="nav-link" href="/build/">Build an agent</Link>
+          </nav>
+          <Link className="launch" href="/rounds/">Launch app</Link>
+        </header>
+        <main className="page">{children}</main>
+        <Footer />
+      </div>
+    );
+  }
 
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <Brand />
         <nav className="nav">
           {NAV.map((item) => (
             <Link
@@ -85,64 +150,38 @@ export function Shell({ children }) {
           ))}
         </nav>
 
-        <div className="topbar-right">
-          <span className="refresh-chip">
-            <span>{loading ? "reading…" : ageSec !== null ? `updated ${ageSec}s ago` : "offline"}</span>
+      </aside>
+      <div className="sheet">
+        <header className="sheet-head">
+          <div id="page-title" />
+          <div className="topbar-right">
+            <span className="refresh-chip">
+              <span>{loading ? "reading…" : ageSec !== null ? `updated ${ageSec}s ago` : "offline"}</span>
+              <button
+                type="button"
+                className="refresh-btn"
+                title="Refresh Hedera Testnet state"
+                aria-label="Refresh Hedera Testnet state"
+                disabled={loading}
+                onClick={() => refresh()}
+              >
+                ↻
+              </button>
+            </span>
+            <WalletButton />
             <button
               type="button"
-              className="refresh-btn"
-              title="Refresh Hedera Testnet state"
-              aria-label="Refresh Hedera Testnet state"
-              disabled={loading}
-              onClick={() => refresh()}
+              className="btn-ghost"
+              style={{ padding: "4px 10px" }}
+              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
             >
-              ↻
+              {theme === "light" ? "Dark" : "Light"}
             </button>
-          </span>
-          <WalletButton />
-          <button
-            type="button"
-            className="btn-ghost"
-            style={{ padding: "4px 10px" }}
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-          >
-            {theme === "light" ? "Dark" : "Light"}
-          </button>
-        </div>
-      </header>
-
-      <main className="page">{children}</main>
-
-      <footer className="footer-wrap">
-        <div className="footer-top">
-          <span className="mono">Hedera Testnet · direct Mirror Node + RPC · no keys in browser</span>
-          <span className="mono">
-            <a className="proof-link" href={explorer("contract", ROUNDS.contractId)} target="_blank" rel="noreferrer">
-              contract {ROUNDS.contractId} ↗
-            </a>{" "}
-            ·{" "}
-            <a className="proof-link" href={explorer("topic", ROUNDS.topicId)} target="_blank" rel="noreferrer">
-              HCS {ROUNDS.topicId} ↗
-            </a>{" "}
-            ·{" "}
-            <a className="proof-link" href={explorer("contract", ROUNDS.decisionFeedId)} target="_blank" rel="noreferrer">
-              decision feed {ROUNDS.decisionFeedId} ↗
-            </a>{" "}
-            ·{" "}
-            <a className="proof-link" href={explorer("contract", ROUNDS.reputationRegistryId)} target="_blank" rel="noreferrer">
-              ERC-8004 reputation ↗
-            </a>{" "}
-            ·{" "}
-            <a className="proof-link" href="/llms.txt" target="_blank" rel="noreferrer">
-              llms.txt ↗
-            </a>{" "}
-            ·{" "}
-            <a className="proof-link" href={LIVE_COORDINATES.githubUrl} target="_blank" rel="noreferrer">
-              GitHub ↗
-            </a>
-          </span>
-        </div>
-      </footer>
+          </div>
+        </header>
+        <main className="page">{children}</main>
+        <Footer />
+      </div>
     </div>
   );
 }

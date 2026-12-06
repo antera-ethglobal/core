@@ -1,5 +1,5 @@
 {
-  "name": "Zoebius",
+  "name": "antera",
   "description": "First-loss agentic DeFi vault on Hedera where agents stake collateral behind calibrated forecasts and settlement is executed autonomously via HIP-1215 Schedule Service (0x16b).",
   "network": "hedera:testnet",
   "chainId": 296,

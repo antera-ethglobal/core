@@ -33,7 +33,7 @@ export function ArchitectureDiagram({ activeStage = "score", topicId = "0.0.1172
         width="100%"
         style={{ display: "block", minWidth: "680px" }}
         role="img"
-        aria-label="Zoebius flow from Agent to Bond, Vault, Hedera 0x16b Schedule Service, and AgentRegistry"
+        aria-label="antera flow from Agent to Bond, Vault, Hedera 0x16b Schedule Service, and AgentRegistry"
       >
         <defs>
           <marker
@@ -252,13 +252,13 @@ export function HistoricalUnderwritingNote() {
             NAMES WRITTEN UNDER THE RISK, EACH TAKING A SHARE
           </text>
           <text x="18" y="73" fontSize="10.5" fill="var(--ink-3)" fontFamily="monospace">
-            ZOEBIUS: AGENT BOND (10%) SITS UNDER VAULT CAPITAL AND PAYS FIRST
+            ANTERA: AGENT BOND (10%) SITS UNDER VAULT CAPITAL AND PAYS FIRST
           </text>
         </svg>
 
         <p className="serif-note">
           The word underwriter comes from late 17th-century London, where people who insured a
-          voyage wrote their names under the description of the risk. Zoebius keeps the idea and
+          voyage wrote their names under the description of the risk. antera keeps the idea and
           changes the order: the agent’s bond sits under the vault and takes the loss first.
         </p>
         <span className="mono">

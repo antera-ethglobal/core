@@ -5,7 +5,6 @@ import { fetchPriceHistory } from "../lib/rounds";
 import { brier, crowdOf } from "../lib/rules";
 import { ForecastField } from "./viz/ForecastField";
 import { PriceTrace } from "./viz/PriceTrace";
-import { RoundClock } from "./viz/RoundClock";
 import { ScoreChart } from "./viz/ScoreChart";
 
 const JUDGE = "judge";
@@ -25,13 +24,6 @@ function spanOf(s, key) {
   const decidedAt = s.settleAfter - s.rules.horizonSec;
   const spans = { seal: [s.commitEnd - s.rules.commitSec, s.commitEnd], reveal: [s.commitEnd, s.revealEnd], judge: [s.revealEnd, s.decideAt], wait: [decidedAt, s.settleAfter] };
   return spans[key];
-}
-
-export function LiveClock({ s, stage, now }) {
-  const key = SEGMENT_OF[stage.key];
-  const [from, to] = key ? spanOf(s, key) : [0, 1];
-  const progress = Math.min(1, Math.max(0, (now - from) / (to - from || 1)));
-  return <RoundClock segments={segmentsOf(s.rules, s.decideAt - s.revealEnd)} active={key} progress={progress} marks={CLOCK_MARKS} />;
 }
 
 export function LiveField({ s }) {
